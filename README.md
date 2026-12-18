@@ -83,11 +83,17 @@ pull-request builds without publishing.
 | `tag` | no | `""` | Existing tag to rebuild (default: the pushed tag) |
 | `forge_ref` | no | `""` | forge commit, overrides the app's pinned refs |
 | `nosql_ref` | no | `""` | nosql_orm commit, overrides the app's pinned refs |
+| `content_mode` | no | `bundle` | `bundle` stages schemas_db; `hub` ships NO content (the program pulls its tree from the Forge hub) |
+| `hub_config` | no | `""` | KEY=VALUE file (`FORGE_HUB_URI`, `FORGE_HUB_DATABASE`) staged as `hub.env` |
 
 `app-desktop.yml` additionally accepts `pinned_refs`, `app_dir`,
 `content_dir`, `crate`, `ref` and `version`; `app-android.yml` accepts
 `pinned_refs`, `app_dir`, `content_dir` and `ref`. The defaults fit a standard
 Forge app layout and normally need no change.
+
+A `content_mode: hub` package carries only the thin shell and the engine: the
+app tree (and the shared `com.tcs.forge` catalogue) is pulled from MongoDB at
+boot. Point it at a hub with `hub_config`, or the first-run setup page asks.
 
 ## Secrets
 
@@ -144,6 +150,31 @@ can be overridden by an action input:
 
 The launchers are app-owned: they seed the packaged content into the
 platform data directory and start the thin shell.
+
+## Deployment hub
+
+A package can carry the hub it was built for, so the app never asks for the
+address on first run. Every packaging action accepts a `hub-config` input (a
+KEY=VALUE file with `FORGE_HUB_URI` and optionally `FORGE_HUB_DATABASE`), and
+the same variables are read from the build environment when the input is
+empty; the environment wins:
+
+```yaml
+with:
+  hub-config: ci/hub.env   # or export FORGE_HUB_URI / FORGE_HUB_DATABASE
+```
+
+- Desktop packages stage `hub.env` (mode 0600) in the share directory beside
+  `schemas_db/` - never inside it. The app launcher seeds it into the app-data
+  directory.
+- Android embeds the values in the APK; the installer writes `hub.env`
+  owner-only at boot.
+- The engine resolves environment > `hub.env` > saved `hub.json` > manifest
+  `schema_source` > default. A usable `hub.env` skips the first-run setup
+  page; an unusable one is reported by class only and the setup page stays.
+- Values are never printed: dry runs show the address masked. Keep the file
+  out of the repository (it is a credential), e.g. materialize it from a
+  secret in the workflow.
 
 ## Versioning policy
 

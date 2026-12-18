@@ -19,6 +19,18 @@ inputs:
   content-dir:
     description: schemas_db root holding <app-slug>/, relative to the app checkout
     default: schemas_db
+  content-mode:
+    description: >-
+      `bundle` embeds schemas_db in the APK; `hub` is the production package
+      with NO content - the program pulls its tree from the Forge hub on first
+      run
+    default: bundle
+  hub-config:
+    description: >-
+      Optional KEY=VALUE file (FORGE_HUB_URI, FORGE_HUB_DATABASE) embedded as
+      the package's deployment hub (hub.env, owner-only on the device).
+      FORGE_HUB_URI/FORGE_HUB_DATABASE in the environment take precedence.
+    default: ""
   out:
     description: Artifact directory, relative to the app checkout (default dist)
     default: ""
@@ -64,6 +76,8 @@ runs:
         APP_SLUG: ${{ inputs.app-slug }}
         BUNDLE_ID: ${{ inputs.bundle-id }}
         CONTENT_DIR: ${{ inputs.content-dir }}
+        CONTENT_MODE: ${{ inputs.content-mode }}
+        HUB_CONFIG: ${{ inputs.hub-config }}
         OUT: ${{ inputs.out }}
         ANDROID_TARGET: ${{ inputs.target }}
         ANDROID_NDK_VERSION: ${{ inputs.ndk-version }}

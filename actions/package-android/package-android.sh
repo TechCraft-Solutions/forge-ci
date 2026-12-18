@@ -13,6 +13,10 @@
 # $RUNNER_TEMP, the forge signing variables are exported and the APK is
 # signed; otherwise an unsigned APK is built with a warning.
 #
+# Deployment hub: FORGE_HUB_URI/FORGE_HUB_DATABASE (or HUB_CONFIG, a KEY=VALUE
+# file) are forwarded to the mobile build, which embeds them as the package's
+# hub.env. Unset, the package is content-free and asks at first run.
+#
 # Output: <app dir>/<out>/<AppName>-android-<arch>.apk
 
 set -euo pipefail
@@ -25,6 +29,10 @@ workspace=$(cd -- "${GITHUB_WORKSPACE:-$(pwd -P)}" && pwd -P)
 app_dir=$(cd -- "$workspace/${APP_DIR:-app}" && pwd -P)
 content=${CONTENT_DIR:-schemas_db}
 [[ $content == /* ]] || content=$app_dir/$content
+# `bundle` (default) embeds schemas_db in the package; `hub` builds the
+# production package with NO content - the program pulls its tree from the
+# Forge hub on first run.
+content_mode=${CONTENT_MODE:-bundle}
 out=${OUT:-dist}
 [[ $out == /* ]] || out=$app_dir/$out
 target=${ANDROID_TARGET:-aarch64-linux-android}
@@ -51,10 +59,17 @@ else
   echo "::warning::ANDROID_KEY_BASE64 is not set; building an unsigned APK"
 fi
 
+build_args=(--release --target "$target")
+if [[ $content_mode == hub ]]; then
+  build_args+=(--no-content)
+else
+  build_args+=(--content-dir "$content")
+fi
+if [[ -n ${HUB_CONFIG:-} ]]; then
+  build_args+=(--hub-config "$HUB_CONFIG")
+fi
 bash "$workspace/forge/platforms/mobile/scripts/build-app.sh" "$BUNDLE_ID" "$APP_NAME" \
-  --release \
-  --content-dir "$content" \
-  --target "$target"
+  "${build_args[@]}"
 
 mkdir -p "$out"
 cp "$workspace/forge/platforms/mobile/dist/$APP_SLUG-release.apk" \

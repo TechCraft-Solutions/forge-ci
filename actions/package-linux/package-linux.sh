@@ -34,9 +34,9 @@ appimagetool_url=${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/re
 maintainer=${MAINTAINER:-$app_name contributors <$APP_SLUG@users.noreply.github.com>}
 description=${DESCRIPTION:-$app_name, a Forge app}
 deb_depends=${DEB_DEPENDS:-libwebkit2gtk-4.1-0, libgtk-3-0 | libgtk-3-0t64}
-app_file launcher "${LAUNCHER:-}" "packaging/launcher/$APP_SLUG-launcher.sh"
-app_file desktop_file "${DESKTOP_FILE:-}" "packaging/$APP_SLUG.desktop"
-app_file icon "${ICON:-}" "packaging/$APP_SLUG.svg"
+launcher=$(app_file "${LAUNCHER:-}" "packaging/launcher/$APP_SLUG-launcher.sh")
+desktop_file=$(app_file "${DESKTOP_FILE:-}" "packaging/$APP_SLUG.desktop")
+icon=$(app_file "${ICON:-}" "packaging/$APP_SLUG.svg")
 
 stage=$out/linux-stage
 usr=$stage/usr
@@ -96,6 +96,8 @@ run cp -R "$usr" "$appdir/usr"
 run cp "$desktop_file" "$appdir/$APP_SLUG.desktop"
 run cp "$icon" "$appdir/$APP_SLUG.svg"
 if ((dry_run)); then
+  # The AppRun body is shown literally: $APPDIR and $@ must not expand here.
+  # shellcheck disable=SC2016
   printf '  + write %s/AppRun (exec $APPDIR/usr/bin/%s "$@")\n' "$appdir" "$APP_SLUG"
   printf '  + ARCH=%s appimagetool %s %s\n' "$appimage_arch" "$appdir" "$appimage"
 else

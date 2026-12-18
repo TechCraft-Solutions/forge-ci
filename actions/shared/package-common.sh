@@ -14,6 +14,10 @@
 #   --binary PATH    compiled app binary
 #                    (default: target/release/<binary name>)
 #   --content DIR    schemas_db root holding <slug>/ (default: schemas_db)
+#   --no-content     production package: stage NO schema content; the program
+#                    pulls its tree from the Forge hub on first run
+#   --hub-config FILE  deployment hub from a KEY=VALUE file (FORGE_HUB_URI,
+#                    FORGE_HUB_DATABASE); staged as hub.env beside the content
 #   --out DIR        artifact directory               (default: dist)
 #   --version V      version string embedded in the package
 #                    (default: <crate version>-<git sha>)
@@ -32,7 +36,9 @@ binary=""
 content=""
 out=""
 version=""
+hub_config_file=""
 dry_run=0
+no_content=0
 
 package_usage() {
   cat <<EOF
@@ -40,6 +46,9 @@ Usage: package-<platform>.sh [options]
 
   --binary PATH    compiled $app_name binary
   --content DIR    schemas_db root holding $APP_SLUG/
+  --no-content     stage no schema content (the program pulls it from the hub)
+  --hub-config FILE  deployment hub from a KEY=VALUE file (FORGE_HUB_URI,
+                   FORGE_HUB_DATABASE); staged as hub.env beside the content
   --out DIR        artifact directory (default dist)
   --version V      version string (default <crate version>-<git sha>)
   --dry-run        print the plan; write nothing
@@ -56,6 +65,11 @@ parse_package_args() {
         ;;
       --content)
         content=${2:?--content needs a path}
+        shift
+        ;;
+      --no-content) no_content=1 ;;
+      --hub-config)
+        hub_config_file=${2:?--hub-config needs a path}
         shift
         ;;
       --out)
@@ -94,6 +108,44 @@ parse_package_args() {
   # and compared by the launchers, so keep it to a portable alphabet.
   version=${version#v}
   version=$(printf '%s' "$version" | LC_ALL=C tr -c 'A-Za-z0-9._-' '-')
+
+  resolve_hub
+}
+
+# The deployment hub this package carries: the environment first, then the
+# --hub-config file. Empty means the package carries none and the first-run
+# setup page asks for the address. A value is never printed.
+resolve_hub() {
+  hub_uri=${FORGE_HUB_URI:-}
+  hub_database=${FORGE_HUB_DATABASE:-}
+  [[ -n $hub_config_file ]] || return 0
+  [[ -f $hub_config_file ]] || {
+    printf 'package: --hub-config %s is not a file\n' "$hub_config_file" >&2
+    exit 2
+  }
+  local line key value
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line#"${line%%[![:space:]]*}"}
+    [[ -z $line || $line == \#* ]] && continue
+    line=${line#export }
+    [[ $line == *=* ]] || continue
+    key=${line%%=*}
+    key=${key//[[:space:]]/}
+    value=${line#*=}
+    value=${value#"${value%%[![:space:]]*}"}
+    value=${value%"${value##*[![:space:]]}"}
+    if [[ $value == \"*\" || $value == \'*\' ]]; then
+      value=${value:1:${#value}-2}
+    fi
+    case $key in
+      FORGE_HUB_URI) [[ -n $hub_uri ]] || hub_uri=$value ;;
+      FORGE_HUB_DATABASE) [[ -n $hub_database ]] || hub_database=$value ;;
+    esac
+  done <"$hub_config_file"
+  if [[ -z $hub_uri && -n $hub_database ]]; then
+    printf 'package: FORGE_HUB_DATABASE is set but FORGE_HUB_URI is not: a hub needs an address\n' >&2
+    exit 2
+  fi
 }
 
 # The inputs every platform needs. A dry run validates them too, so a broken
@@ -107,25 +159,28 @@ require_inputs() {
     }
   [[ -f $content/$APP_SLUG/manifest.json ]] ||
     {
+      if ((no_content)); then
+        return 0
+      fi
       printf 'package: no app content at %s/%s/manifest.json\n' "$content" "$APP_SLUG" >&2
       exit 2
     }
 }
 
-# app_file <variable> <configured value> <default, app-relative>
+# app_file <configured value> <default, app-relative>
 #
-# Resolve an app-owned file (launcher, desktop entry, icon). An empty
-# configured value falls back to the conventional path; a relative path
-# resolves against the app checkout. A missing file is fatal.
+# Resolve an app-owned file (launcher, desktop entry, icon) and print its
+# path. An empty configured value falls back to the conventional path; a
+# relative path resolves against the app checkout. A missing file is fatal.
 app_file() {
-  local var=$1 configured=$2 default=$3 path
+  local configured=$1 default=$2 path
   path=${configured:-$default}
   [[ $path == /* ]] || path=$repo_root/$path
   [[ -e $path ]] || {
     printf 'package: missing app file: %s\n' "$path" >&2
     exit 2
   }
-  printf -v "$var" '%s' "$path"
+  printf '%s\n' "$path"
 }
 
 # Run a command, or print it during a dry run.
@@ -146,9 +201,82 @@ write_stamp() { # <path> <value>
   fi
 }
 
-# Copy the app content and the version stamp into a <share dir>.
+# Copy the app content and the version stamp into a <share dir>. A production
+# package stages no content: it records that the program pulls its tree from
+# the hub instead, so a launcher can tell the two packages apart. The
+# deployment hub (when one was resolved) is staged beside the content either
+# way.
 stage_content() { # <share-dir>
+  if ((no_content)); then
+    run mkdir -p "$1"
+    write_stamp "$1/content-source" "hub"
+  else
+    run mkdir -p "$1"
+    run cp -R "$content" "$1/schemas_db"
+    write_stamp "$1/content-version" "$version"
+  fi
+  stage_hub_config "$1"
+}
+
+# The URI with its credential hidden, for the dry-run plan only. Never called
+# on a value that is written, and never printed for a real run.
+mask_hub_uri() { # <uri>
+  local uri=$1 scheme="" rest
+  if [[ $uri == *://* ]]; then
+    scheme=${uri%%://*}://
+    rest=${uri#*://}
+    [[ $rest == *@* ]] && rest="***@${rest#*@}"
+  else
+    rest=$uri
+  fi
+  if [[ $rest == *\?* ]]; then
+    local head=${rest%%\?*} query=${rest#*\?} pair key masked=""
+    local pairs=()
+    IFS='&' read -ra pairs <<<"$query"
+    for pair in "${pairs[@]}"; do
+      key=${pair%%=*}
+      case ${key,,} in
+        *password* | *secret* | *token*) pair="$key=***" ;;
+      esac
+      masked+="${masked:+&}$pair"
+    done
+    rest="$head?$masked"
+  fi
+  printf '%s%s' "$scheme" "$rest"
+}
+
+# Stage the deployment hub as `hub.env` in the <share dir>, owner-only (it
+# holds a credential), or print the masked plan during a dry run. A launcher
+# seeds the file into the app-data directory; nothing here goes into
+# schemas_db or shared content.
+stage_hub_config() { # <share-dir>
+  [[ -n $hub_uri || -n $hub_database ]] || return 0
+  case $hub_uri in
+    mongodb://* | mongodb+srv://*) ;;
+    *)
+      printf 'package: FORGE_HUB_URI is not a MongoDB URI (mongodb:// or mongodb+srv://)\n' >&2
+      exit 2
+      ;;
+  esac
+  if [[ $hub_uri == *[[:space:]]* ]]; then
+    printf 'package: FORGE_HUB_URI contains whitespace\n' >&2
+    exit 2
+  fi
+  local target=$1/hub.env
+  if ((dry_run)); then
+    printf '  + write %s (FORGE_HUB_URI=%s, FORGE_HUB_DATABASE=%s) mode 600\n' \
+      "$target" "$(mask_hub_uri "$hub_uri")" "${hub_database:-<default>}"
+    return 0
+  fi
   run mkdir -p "$1"
-  run cp -R "$content" "$1/schemas_db"
-  write_stamp "$1/content-version" "$version"
+  (
+    umask 077
+    {
+      printf '# The hub this package was built for. Read by the engine as the\n'
+      printf '# packaged deployment config; never part of schemas_db.\n'
+      [[ -n $hub_uri ]] && printf 'FORGE_HUB_URI=%s\n' "$hub_uri"
+      [[ -n $hub_database ]] && printf 'FORGE_HUB_DATABASE=%s\n' "$hub_database"
+    } >"$target"
+  )
+  chmod 600 "$target"
 }

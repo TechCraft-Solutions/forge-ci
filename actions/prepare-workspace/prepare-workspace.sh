@@ -67,8 +67,15 @@ fi
 FORGE_REPO_URL=${FORGE_REPO_URL:-https://github.com/rusnakdima/forge.git}
 NOSQL_REPO_URL=${NOSQL_REPO_URL:-https://github.com/rusnakdima/nosql_orm.git}
 
-[[ -f $repo_dir/schemas_db/$APP_SLUG/manifest.json ]] ||
-  die "no app content at $repo_dir/schemas_db/$APP_SLUG/manifest.json"
+# A hub-mode package carries no content: the app pulls its tree at first run,
+# so the checkout legitimately has no schemas_db. Still catch a wrong app dir.
+if [[ ${CONTENT_MODE:-bundle} == hub ]]; then
+  [[ -f $repo_dir/schemas_db/$APP_SLUG/manifest.json ]] ||
+    note "no bundled content at $repo_dir/schemas_db/$APP_SLUG (content-mode: hub)"
+else
+  [[ -f $repo_dir/schemas_db/$APP_SLUG/manifest.json ]] ||
+    die "no app content at $repo_dir/schemas_db/$APP_SLUG/manifest.json"
+fi
 
 # git with the optional checkout token. `http.extraheader` is scoped to the
 # one command, so the credential never lands in a git config file on disk.

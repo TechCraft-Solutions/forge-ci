@@ -37,8 +37,10 @@ while IFS= read -r script; do
 done < <(find "$root" -type f -name '*.sh' | sort)
 
 if command -v shellcheck >/dev/null 2>&1; then
-  # -x follows the `source ../shared/package-common.sh` directives.
-  if shellcheck -x $(find "$root" -type f -name '*.sh' | sort); then
+  # -x follows the `source ../shared/package-common.sh` directives;
+  # .shellcheckrc resolves them relative to each script (source-path=SCRIPTDIR).
+  mapfile -t scripts < <(find "$root" -type f -name '*.sh' | sort)
+  if shellcheck -x "${scripts[@]}"; then
     ok "shellcheck"
   else
     bad "shellcheck"

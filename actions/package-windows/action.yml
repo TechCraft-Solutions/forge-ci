@@ -22,6 +22,18 @@ inputs:
   content:
     description: schemas_db root holding <app-slug>/ (default schemas_db)
     default: ""
+  content-mode:
+    description: >-
+      `bundle` stages schemas_db into the package; `hub` is the production
+      package with NO content - the program pulls its tree from the Forge hub
+      on first run
+    default: bundle
+  hub-config:
+    description: >-
+      Optional KEY=VALUE file (FORGE_HUB_URI, FORGE_HUB_DATABASE) staged into
+      the package as hub.env beside the content. FORGE_HUB_URI/
+      FORGE_HUB_DATABASE in the environment take precedence.
+    default: ""
   out:
     description: Artifact directory (default dist)
     default: ""
@@ -47,6 +59,8 @@ runs:
         BUNDLE_ID: ${{ inputs.bundle-id }}
         INPUT_BINARY: ${{ inputs.binary }}
         INPUT_CONTENT: ${{ inputs.content }}
+        CONTENT_MODE: ${{ inputs.content-mode }}
+        HUB_CONFIG: ${{ inputs.hub-config }}
         INPUT_OUT: ${{ inputs.out }}
         INPUT_VERSION: ${{ inputs.version }}
         LAUNCHER_CMD: ${{ inputs.launcher-cmd }}
@@ -55,7 +69,12 @@ runs:
         set -euo pipefail
         args=()
         [[ -n $INPUT_BINARY ]] && args+=(--binary "$INPUT_BINARY")
-        [[ -n $INPUT_CONTENT ]] && args+=(--content "$INPUT_CONTENT")
+        if [[ $CONTENT_MODE == hub ]]; then
+          args+=(--no-content)
+        elif [[ -n $INPUT_CONTENT ]]; then
+          args+=(--content "$INPUT_CONTENT")
+        fi
+        [[ -n $HUB_CONFIG ]] && args+=(--hub-config "$HUB_CONFIG")
         [[ -n $INPUT_OUT ]] && args+=(--out "$INPUT_OUT")
         [[ -n $INPUT_VERSION ]] && args+=(--version "$INPUT_VERSION")
         [[ $DRY_RUN == true ]] && args+=(--dry-run)

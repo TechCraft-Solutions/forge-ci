@@ -65,6 +65,21 @@ on:
         required: false
         type: string
         default: schemas_db
+      content_mode:
+        description: >-
+          `bundle` stages schemas_db into every package; `hub` builds
+          content-free packages that pull their tree from the Forge hub on
+          first run
+        required: false
+        type: string
+        default: bundle
+      hub_config:
+        description: >-
+          Optional KEY=VALUE file (FORGE_HUB_URI, FORGE_HUB_DATABASE) staged
+          into the package as hub.env
+        required: false
+        type: string
+        default: ""
       crate:
         description: Cargo package to build (default app_slug)
         required: false
@@ -153,6 +168,7 @@ jobs:
           pinned-refs: ${{ inputs.pinned_refs }}
           forge-ref: ${{ inputs.forge_ref }}
           nosql-ref: ${{ inputs.nosql_ref }}
+          content-mode: ${{ inputs.content_mode }}
           checkout-token: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
 
       - name: Install Linux native dependencies
@@ -161,22 +177,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             pkg-config libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
-            libayatana-appindicator3-dev librsvg2-dev xdotool file
+            libayatana-appindicator3-dev librsvg2-dev xdotool libxdo-dev file
 
       - name: Install protoc
         # etcd-client's build script compiles .proto files and needs protoc
         # on every runner OS.
         uses: arduino/setup-protoc@v3
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          repo-token: ${{ github.token }}
 
       - name: Generate the engine stylesheet
-        # docs/generated/ is gitignored: the include_str! target must be
-        # rebuilt in a clean checkout from the safelist.
+        # docs/generated/ is gitignored. forge/src/shell/mod.rs includes
+        # <forge>/../docs/generated/tailwind.css, i.e. the stylesheet lives at
+        # the workspace root (the parent of the engine checkout), not inside
+        # forge/ - so the generator's default output would miss it.
         working-directory: ${{ inputs.app_dir }}/../forge/platforms/web-client/tailwind
         run: |
           npm ci --no-audit --no-fund
-          python3 generate_css.py
+          python3 generate_css.py --output "$GITHUB_WORKSPACE/docs/generated/tailwind.css"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -220,6 +238,8 @@ jobs:
           bundle-id: ${{ inputs.bundle_id }}
           binary: target/release/${{ inputs.crate || inputs.app_slug }}
           content: ${{ inputs.content_dir }}
+          content-mode: ${{ inputs.content_mode }}
+          hub-config: ${{ inputs.hub_config }}
           version: ${{ inputs.version }}
           description: ${{ inputs.app_description }}
 
@@ -233,6 +253,8 @@ jobs:
           bundle-id: ${{ inputs.bundle_id }}
           binary: target/release/${{ inputs.crate || inputs.app_slug }}
           content: ${{ inputs.content_dir }}
+          content-mode: ${{ inputs.content_mode }}
+          hub-config: ${{ inputs.hub_config }}
           version: ${{ inputs.version }}
 
       - name: Package (macOS)
@@ -245,6 +267,8 @@ jobs:
           bundle-id: ${{ inputs.bundle_id }}
           binary: dist/${{ inputs.crate || inputs.app_slug }}-universal
           content: ${{ inputs.content_dir }}
+          content-mode: ${{ inputs.content_mode }}
+          hub-config: ${{ inputs.hub_config }}
           version: ${{ inputs.version }}
 
       - name: Upload the artifacts

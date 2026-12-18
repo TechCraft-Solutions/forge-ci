@@ -30,7 +30,7 @@ if [[ $binary != *.exe && -f $binary.exe ]]; then
 fi
 require_inputs
 
-app_file launcher_cmd "${LAUNCHER_CMD:-}" "packaging/launcher/$APP_SLUG.cmd"
+launcher_cmd=$(app_file "${LAUNCHER_CMD:-}" "packaging/launcher/$APP_SLUG.cmd")
 
 stage=$out/$APP_SLUG-windows-x86_64
 zip=$out/$APP_SLUG-windows-x86_64.zip

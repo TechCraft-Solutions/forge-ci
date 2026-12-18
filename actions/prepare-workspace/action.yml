@@ -25,6 +25,11 @@ inputs:
   nosql-repo-url:
     description: nosql_orm remote (default from the pinned file)
     default: ""
+  content-mode:
+    description: >-
+      `bundle` requires the app's schemas_db content in the checkout; `hub`
+      builds a content-free package, so the checkout may carry no content
+    default: bundle
   checkout-token:
     description: Token for private engine repositories (never printed or stored)
 
@@ -41,5 +46,6 @@ runs:
         NOSQL_REF: ${{ inputs.nosql-ref }}
         FORGE_REPO_URL: ${{ inputs.forge-repo-url }}
         NOSQL_REPO_URL: ${{ inputs.nosql-repo-url }}
+        CONTENT_MODE: ${{ inputs.content-mode }}
         FORGE_CHECKOUT_TOKEN: ${{ inputs.checkout-token }}
       run: bash "$GITHUB_ACTION_PATH/prepare-workspace.sh"

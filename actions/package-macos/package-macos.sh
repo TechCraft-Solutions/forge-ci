@@ -28,7 +28,7 @@ source "$script_dir/../shared/package-common.sh"
 parse_package_args "$@"
 require_inputs
 
-app_file launcher "${LAUNCHER:-}" "packaging/launcher/$APP_SLUG-launcher.sh"
+launcher=$(app_file "${LAUNCHER:-}" "packaging/launcher/$APP_SLUG-launcher.sh")
 
 app=$out/$app_name.app
 dmg_root=$out/macos-dmg

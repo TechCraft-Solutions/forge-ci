@@ -68,6 +68,21 @@ on:
         required: false
         type: string
         default: ""
+      content_mode:
+        description: >-
+          `bundle` stages schemas_db into every package; `hub` builds
+          content-free packages that pull their tree from the Forge hub on
+          first run
+        required: false
+        type: string
+        default: bundle
+      hub_config:
+        description: >-
+          Optional KEY=VALUE file (FORGE_HUB_URI, FORGE_HUB_DATABASE) staged
+          into the package as hub.env
+        required: false
+        type: string
+        default: ""
     secrets:
       FORGE_CHECKOUT_TOKEN:
         description: Token for private engine repositories
@@ -104,6 +119,8 @@ jobs:
       platforms: ${{ inputs.platforms }}
       forge_ref: ${{ inputs.forge_ref }}
       nosql_ref: ${{ inputs.nosql_ref }}
+      content_mode: ${{ inputs.content_mode }}
+      hub_config: ${{ inputs.hub_config }}
       ref: ${{ inputs.tag || github.ref }}
       version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag }}
     secrets:
@@ -119,6 +136,8 @@ jobs:
       bundle_id: ${{ inputs.bundle_id }}
       forge_ref: ${{ inputs.forge_ref }}
       nosql_ref: ${{ inputs.nosql_ref }}
+      content_mode: ${{ inputs.content_mode }}
+      hub_config: ${{ inputs.hub_config }}
       ref: ${{ inputs.tag || github.ref }}
     secrets:
       FORGE_CHECKOUT_TOKEN: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
