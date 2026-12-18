@@ -53,6 +53,9 @@ die() {
 # always wins, and an empty value counts as unset.
 if [[ -f $pinned ]]; then
   while IFS='=' read -r key value; do
+    # A Windows checkout may hand the file over with CRLF endings; a trailing
+    # CR would ride into URLs and refs and git rejects them ("Bad path").
+    value=${value%$'\r'}
     [[ $key =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
     [[ -n ${!key:-} ]] && continue
     export "$key=$value"
