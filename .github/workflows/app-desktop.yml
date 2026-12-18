@@ -99,6 +99,12 @@ on:
       FORGE_CHECKOUT_TOKEN:
         description: Token for private engine repositories
         required: false
+      FORGE_HUB_URI:
+        description: MongoDB URI of the Forge hub, embedded as the package deployment config
+        required: false
+      FORGE_HUB_DATABASE:
+        description: Database name inside the hub (default Schemas)
+        required: false
 
 permissions:
   contents: read
@@ -231,6 +237,9 @@ jobs:
       - name: Package (Linux)
         if: runner.os == 'Linux'
         uses: $/actions/package-linux
+        env:
+          FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+          FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
         with:
           app-dir: ${{ inputs.app_dir }}
           app-name: ${{ inputs.app_name }}
@@ -246,6 +255,9 @@ jobs:
       - name: Package (Windows)
         if: runner.os == 'Windows'
         uses: $/actions/package-windows
+        env:
+          FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+          FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
         with:
           app-dir: ${{ inputs.app_dir }}
           app-name: ${{ inputs.app_name }}
@@ -260,6 +272,9 @@ jobs:
       - name: Package (macOS)
         if: runner.os == 'macOS'
         uses: $/actions/package-macos
+        env:
+          FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+          FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
         with:
           app-dir: ${{ inputs.app_dir }}
           app-name: ${{ inputs.app_name }}

@@ -99,6 +99,12 @@ on:
       DISCORD_BOT_TOKEN:
         description: Bot token for the Discord release announcement
         required: false
+      FORGE_HUB_URI:
+        description: MongoDB URI of the Forge hub, embedded as the package deployment config
+        required: false
+      FORGE_HUB_DATABASE:
+        description: Database name inside the hub (default Schemas)
+        required: false
       DISCORD_WEBHOOK_URL:
         description: Discord forum webhook for the release announcement
         required: false
@@ -125,6 +131,8 @@ jobs:
       version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag }}
     secrets:
       FORGE_CHECKOUT_TOKEN: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
+      FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+      FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
 
   android:
     name: Android build
@@ -141,6 +149,8 @@ jobs:
       ref: ${{ inputs.tag || github.ref }}
     secrets:
       FORGE_CHECKOUT_TOKEN: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
+      FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+      FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
       ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
