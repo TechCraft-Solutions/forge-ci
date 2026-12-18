@@ -1,0 +1,83 @@
+name: Package a Forge app for Android
+description: >-
+  Build (and, when signing secrets are configured, sign and verify) the
+  release APK for a Forge app with Forge's mobile packaging workspace.
+
+inputs:
+  app-dir:
+    description: App checkout, relative to the workspace root
+    default: app
+  app-name:
+    description: Display name, also the launcher label (OmniRank)
+    required: true
+  app-slug:
+    description: Content directory and crate name (omnirank)
+    required: true
+  bundle-id:
+    description: Application id (com.tcs.omnirank)
+    required: true
+  content-dir:
+    description: schemas_db root holding <app-slug>/, relative to the app checkout
+    default: schemas_db
+  out:
+    description: Artifact directory, relative to the app checkout (default dist)
+    default: ""
+  target:
+    description: Rust target triple for the APK
+    default: aarch64-linux-android
+  dioxus-cli-version:
+    description: dioxus-cli version installed when dx is missing
+    default: "0.7.12"
+  ndk-version:
+    description: Android NDK version installed in the SDK
+    default: "29.0.14206865"
+  keystore-base64:
+    description: Base64 of the release .jks keystore (unsigned build when empty)
+    default: ""
+  keystore-alias:
+    description: Key alias inside the keystore
+    default: ""
+  keystore-password:
+    description: Keystore and key password
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install dioxus-cli
+      shell: bash
+      env:
+        DIOXUS_CLI_VERSION: ${{ inputs.dioxus-cli-version }}
+      run: |
+        set -euo pipefail
+        if command -v dx >/dev/null 2>&1; then
+          dx --version
+        else
+          cargo install dioxus-cli --version "$DIOXUS_CLI_VERSION" --locked
+        fi
+
+    - name: Build the release APK
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+        APP_NAME: ${{ inputs.app-name }}
+        APP_SLUG: ${{ inputs.app-slug }}
+        BUNDLE_ID: ${{ inputs.bundle-id }}
+        CONTENT_DIR: ${{ inputs.content-dir }}
+        OUT: ${{ inputs.out }}
+        ANDROID_TARGET: ${{ inputs.target }}
+        ANDROID_NDK_VERSION: ${{ inputs.ndk-version }}
+        ANDROID_KEY_BASE64: ${{ inputs.keystore-base64 }}
+        ANDROID_KEY_ALIAS: ${{ inputs.keystore-alias }}
+        ANDROID_KEY_PASSWORD: ${{ inputs.keystore-password }}
+      run: bash "$GITHUB_ACTION_PATH/package-android.sh"
+
+    - name: Verify the APK signature
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+        APP_NAME: ${{ inputs.app-name }}
+        APP_SLUG: ${{ inputs.app-slug }}
+        OUT: ${{ inputs.out }}
+        ANDROID_TARGET: ${{ inputs.target }}
+      run: bash "$GITHUB_ACTION_PATH/verify-apk.sh"

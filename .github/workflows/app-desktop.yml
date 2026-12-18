@@ -1,0 +1,240 @@
+name: App desktop builds
+
+# Desktop release builds for a Forge app: a Linux/Windows/macOS matrix.
+#
+# The app is a Forge thin shell and builds only inside the Forge workspace
+# (app beside forge beside nosql_orm). The prepare-workspace action clones
+# the engine repositories at the refs pinned in the app's
+# ci/pinned-refs.env (override with the forge_ref / nosql_ref inputs).
+#
+# Artifacts per platform:
+#   Linux    <slug>_<v>_amd64.deb, <AppName>-<v>-x86_64.AppImage
+#   Windows  <slug>-windows-x86_64.zip
+#   macOS    <AppName>-<v>-macos-universal.dmg/.zip (arm64 + x86_64, lipo'd)
+#
+# Called by app-release.yml; can also be called directly by an app that wants
+# desktop builds without publishing.
+
+on:
+  workflow_call:
+    inputs:
+      app_name:
+        description: Display name (OmniRank)
+        required: true
+        type: string
+      app_slug:
+        description: Content directory, crate and binary name (omnirank)
+        required: true
+        type: string
+      bundle_id:
+        description: Application id (com.tcs.omnirank)
+        required: true
+        type: string
+      app_description:
+        description: One-line description used by the Linux package
+        required: false
+        type: string
+        default: ""
+      platforms:
+        description: Comma-separated desktop platforms (linux,windows,macos)
+        required: false
+        type: string
+        default: linux,windows,macos
+      forge_ref:
+        description: forge commit (overrides the app's ci/pinned-refs.env)
+        required: false
+        type: string
+        default: ""
+      nosql_ref:
+        description: nosql_orm commit (overrides the app's ci/pinned-refs.env)
+        required: false
+        type: string
+        default: ""
+      pinned_refs:
+        description: Pinned-refs file, relative to the app checkout
+        required: false
+        type: string
+        default: ci/pinned-refs.env
+      app_dir:
+        description: App checkout, relative to the workspace root
+        required: false
+        type: string
+        default: app
+      content_dir:
+        description: schemas_db root, relative to the app checkout
+        required: false
+        type: string
+        default: schemas_db
+      crate:
+        description: Cargo package to build (default app_slug)
+        required: false
+        type: string
+        default: ""
+      ref:
+        description: Git ref to check out (default the triggering ref)
+        required: false
+        type: string
+        default: ""
+      version:
+        description: Package version (default <crate version>-<git sha>)
+        required: false
+        type: string
+        default: ""
+    secrets:
+      FORGE_CHECKOUT_TOKEN:
+        description: Token for private engine repositories
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan the platform matrix
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.plan.outputs.include }}
+    steps:
+      - name: Plan
+        id: plan
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+          SLUG: ${{ inputs.app_slug }}
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          set -euo pipefail
+          want=",$PLATFORMS,"
+          entries=()
+          case $want in
+            *,linux,*)
+              entries+=("{\"name\":\"linux-x86_64\",\"os\":\"ubuntu-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-linux-x86_64\",\"assets\":\"$APP_DIR/dist/*.deb\\n$APP_DIR/dist/*.AppImage\"}")
+              ;;
+          esac
+          case $want in
+            *,windows,*)
+              entries+=("{\"name\":\"windows-x86_64\",\"os\":\"windows-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-windows-x86_64\",\"assets\":\"$APP_DIR/dist/*.zip\"}")
+              ;;
+          esac
+          case $want in
+            *,macos,*)
+              entries+=("{\"name\":\"macos-universal\",\"os\":\"macos-latest\",\"targets\":\"aarch64-apple-darwin,x86_64-apple-darwin\",\"artifact\":\"$SLUG-macos-universal\",\"assets\":\"$APP_DIR/dist/*.dmg\\n$APP_DIR/dist/*.zip\"}")
+              ;;
+          esac
+          if ((${#entries[@]} == 0)); then
+            echo "no desktop platform in '$PLATFORMS'" >&2
+            exit 1
+          fi
+          printf 'include=[%s]\n' "$(IFS=,; printf '%s' "${entries[*]}")" >>"$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: plan
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout the app
+        uses: actions/checkout@v4
+        with:
+          path: ${{ inputs.app_dir }}
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Prepare the Forge workspace
+        uses: $/actions/prepare-workspace
+        with:
+          app-dir: ${{ inputs.app_dir }}
+          app-slug: ${{ inputs.app_slug }}
+          pinned-refs: ${{ inputs.pinned_refs }}
+          forge-ref: ${{ inputs.forge_ref }}
+          nosql-ref: ${{ inputs.nosql_ref }}
+          checkout-token: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
+
+      - name: Install Linux native dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev xdotool file
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ inputs.app_dir }}
+          cache-on-failure: true
+
+      - name: Build (Linux and Windows)
+        if: runner.os != 'macOS'
+        working-directory: ${{ inputs.app_dir }}
+        env:
+          CRATE: ${{ inputs.crate || inputs.app_slug }}
+        run: cargo build --release -p "$CRATE"
+
+      - name: Build (macOS, universal)
+        if: runner.os == 'macOS'
+        working-directory: ${{ inputs.app_dir }}
+        env:
+          CRATE: ${{ inputs.crate || inputs.app_slug }}
+        run: |
+          set -euo pipefail
+          cargo build --release -p "$CRATE" --target aarch64-apple-darwin
+          cargo build --release -p "$CRATE" --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create -output "dist/$CRATE-universal" \
+            "target/aarch64-apple-darwin/release/$CRATE" \
+            "target/x86_64-apple-darwin/release/$CRATE"
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        uses: $/actions/package-linux
+        with:
+          app-dir: ${{ inputs.app_dir }}
+          app-name: ${{ inputs.app_name }}
+          app-slug: ${{ inputs.app_slug }}
+          bundle-id: ${{ inputs.bundle_id }}
+          binary: target/release/${{ inputs.crate || inputs.app_slug }}
+          content: ${{ inputs.content_dir }}
+          version: ${{ inputs.version }}
+          description: ${{ inputs.app_description }}
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        uses: $/actions/package-windows
+        with:
+          app-dir: ${{ inputs.app_dir }}
+          app-name: ${{ inputs.app_name }}
+          app-slug: ${{ inputs.app_slug }}
+          bundle-id: ${{ inputs.bundle_id }}
+          binary: target/release/${{ inputs.crate || inputs.app_slug }}
+          content: ${{ inputs.content_dir }}
+          version: ${{ inputs.version }}
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        uses: $/actions/package-macos
+        with:
+          app-dir: ${{ inputs.app_dir }}
+          app-name: ${{ inputs.app_name }}
+          app-slug: ${{ inputs.app_slug }}
+          bundle-id: ${{ inputs.bundle_id }}
+          binary: dist/${{ inputs.crate || inputs.app_slug }}-universal
+          content: ${{ inputs.content_dir }}
+          version: ${{ inputs.version }}
+
+      - name: Upload the artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.assets }}
+          if-no-files-found: error

@@ -1,0 +1,41 @@
+name: Self check
+
+# Structural validation of this repository's workflows and actions. There is
+# no build here: forge-ci ships YAML and shell only.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Workflows and scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+
+      - name: Static checks (scripts, YAML, references, inputs/secrets)
+        run: bash scripts/check.sh
+
+      - name: Install actionlint
+        run: |
+          set -euo pipefail
+          if command -v actionlint >/dev/null 2>&1; then
+            actionlint --version
+          else
+            go install github.com/rhysd/actionlint/cmd/actionlint@latest
+            echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
+          fi
+
+      - name: actionlint
+        run: actionlint -color

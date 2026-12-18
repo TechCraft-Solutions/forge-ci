@@ -1,0 +1,45 @@
+name: Prepare the Forge workspace
+description: >-
+  Clone the forge and nosql_orm engine repositories beside the app checkout at
+  the pinned refs, so a Forge thin-shell app can build.
+
+inputs:
+  app-dir:
+    description: App checkout, relative to the workspace root
+    default: app
+  app-slug:
+    description: App slug (the schemas_db/<slug> content directory)
+    required: true
+  pinned-refs:
+    description: Pinned-refs file, relative to the app checkout
+    default: ci/pinned-refs.env
+  forge-ref:
+    description: forge commit to check out (overrides the pinned file)
+    default: ""
+  nosql-ref:
+    description: nosql_orm commit to check out (overrides the pinned file)
+    default: ""
+  forge-repo-url:
+    description: forge remote (default from the pinned file)
+    default: ""
+  nosql-repo-url:
+    description: nosql_orm remote (default from the pinned file)
+    default: ""
+  checkout-token:
+    description: Token for private engine repositories (never printed or stored)
+
+runs:
+  using: composite
+  steps:
+    - name: Reconstruct the Forge workspace
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+        APP_SLUG: ${{ inputs.app-slug }}
+        PINNED_REFS: ${{ inputs.pinned-refs }}
+        FORGE_REF: ${{ inputs.forge-ref }}
+        NOSQL_REF: ${{ inputs.nosql-ref }}
+        FORGE_REPO_URL: ${{ inputs.forge-repo-url }}
+        NOSQL_REPO_URL: ${{ inputs.nosql-repo-url }}
+        FORGE_CHECKOUT_TOKEN: ${{ inputs.checkout-token }}
+      run: bash "$GITHUB_ACTION_PATH/prepare-workspace.sh"

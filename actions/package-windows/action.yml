@@ -1,0 +1,62 @@
+name: Package a Forge app for Windows
+description: >-
+  Build the Windows release zip for a Forge app: the compiled thin shell, the
+  launcher and the app content.
+
+inputs:
+  app-dir:
+    description: App checkout, relative to the workspace root
+    default: app
+  app-name:
+    description: Display name (OmniRank)
+    required: true
+  app-slug:
+    description: Content directory, crate and binary name (omnirank)
+    required: true
+  bundle-id:
+    description: Application id (com.tcs.omnirank)
+    required: true
+  binary:
+    description: Compiled binary (default target/release/<app-slug>)
+    default: ""
+  content:
+    description: schemas_db root holding <app-slug>/ (default schemas_db)
+    default: ""
+  out:
+    description: Artifact directory (default dist)
+    default: ""
+  version:
+    description: Version stamp (default <crate version>-<git sha>)
+    default: ""
+  launcher-cmd:
+    description: Windows launcher (default packaging/launcher/<app-slug>.cmd)
+    default: ""
+  dry-run:
+    description: Validate the inputs and print the plan; write nothing
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Package
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+        APP_NAME: ${{ inputs.app-name }}
+        APP_SLUG: ${{ inputs.app-slug }}
+        BUNDLE_ID: ${{ inputs.bundle-id }}
+        INPUT_BINARY: ${{ inputs.binary }}
+        INPUT_CONTENT: ${{ inputs.content }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_VERSION: ${{ inputs.version }}
+        LAUNCHER_CMD: ${{ inputs.launcher-cmd }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=()
+        [[ -n $INPUT_BINARY ]] && args+=(--binary "$INPUT_BINARY")
+        [[ -n $INPUT_CONTENT ]] && args+=(--content "$INPUT_CONTENT")
+        [[ -n $INPUT_OUT ]] && args+=(--out "$INPUT_OUT")
+        [[ -n $INPUT_VERSION ]] && args+=(--version "$INPUT_VERSION")
+        [[ $DRY_RUN == true ]] && args+=(--dry-run)
+        bash "$GITHUB_ACTION_PATH/package-windows.sh" "${args[@]}"
