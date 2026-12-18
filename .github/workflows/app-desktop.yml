@@ -170,6 +170,14 @@ jobs:
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Generate the engine stylesheet
+        # docs/generated/ is gitignored: the include_str! target must be
+        # rebuilt in a clean checkout from the safelist.
+        working-directory: ${{ inputs.app_dir }}/../forge/platforms/web-client/tailwind
+        run: |
+          npm ci --no-audit --no-fund
+          python3 generate_css.py
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
