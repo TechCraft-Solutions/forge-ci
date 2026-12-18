@@ -163,6 +163,13 @@ jobs:
             pkg-config libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
             libayatana-appindicator3-dev librsvg2-dev xdotool file
 
+      - name: Install protoc
+        # etcd-client's build script compiles .proto files and needs protoc
+        # on every runner OS.
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:

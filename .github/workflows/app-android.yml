@@ -111,6 +111,8 @@ jobs:
 
       - name: Install the Android SDK packages and NDK
         run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends protobuf-compiler
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install \
             "platforms;android-34" "build-tools;34.0.0" "platform-tools" \
