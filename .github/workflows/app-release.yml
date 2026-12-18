@@ -1,0 +1,192 @@
+name: App release
+
+# One reusable release pipeline for every Forge app: builds the requested
+# platforms through the app-desktop.yml / app-android.yml reusable workflows,
+# then collects their artifacts into one GitHub Release.
+#
+# An app repository keeps a thin caller, e.g.:
+#
+#   on:
+#     push: { tags: ['v*'] }
+#     workflow_dispatch: { inputs: { tag: { required: true } } }
+#   permissions: { contents: write }
+#   jobs:
+#     release:
+#       uses: TechCraft-Solutions/forge-ci/.github/workflows/app-release.yml@v1
+#       with: { app_name: OmniRank, app_slug: omnirank, bundle_id: com.tcs.omnirank }
+#       secrets: inherit
+#
+# See ../README.md for the full contract.
+
+on:
+  workflow_call:
+    inputs:
+      app_name:
+        description: Display name (OmniRank)
+        required: true
+        type: string
+      app_slug:
+        description: Content directory, crate and binary name (omnirank)
+        required: true
+        type: string
+      bundle_id:
+        description: Application id (com.tcs.omnirank)
+        required: true
+        type: string
+      app_description:
+        description: One-line description used by the Linux package
+        required: false
+        type: string
+        default: ""
+      platforms:
+        description: Comma-separated platforms to build (linux,windows,macos,android)
+        required: false
+        type: string
+        default: linux,windows,macos,android
+      channel:
+        description: Release channel; anything but "stable" marks the release a prerelease
+        required: false
+        type: string
+        default: stable
+      publish:
+        description: Publish the GitHub Release (false builds the artifacts only)
+        required: false
+        type: boolean
+        default: true
+      tag:
+        description: Existing tag to (re)build and publish (default the pushed tag)
+        required: false
+        type: string
+        default: ""
+      forge_ref:
+        description: forge commit (overrides the app's ci/pinned-refs.env)
+        required: false
+        type: string
+        default: ""
+      nosql_ref:
+        description: nosql_orm commit (overrides the app's ci/pinned-refs.env)
+        required: false
+        type: string
+        default: ""
+    secrets:
+      FORGE_CHECKOUT_TOKEN:
+        description: Token for private engine repositories
+        required: false
+      ANDROID_KEY_BASE64:
+        description: Base64 of the Android release keystore
+        required: false
+      ANDROID_KEY_ALIAS:
+        description: Key alias inside the keystore
+        required: false
+      ANDROID_KEY_PASSWORD:
+        description: Keystore and key password
+        required: false
+      DISCORD_BOT_TOKEN:
+        description: Bot token for the Discord release announcement
+        required: false
+      DISCORD_WEBHOOK_URL:
+        description: Discord forum webhook for the release announcement
+        required: false
+
+jobs:
+  desktop:
+    name: Desktop builds
+    if: >-
+      contains(inputs.platforms, 'linux') ||
+      contains(inputs.platforms, 'windows') ||
+      contains(inputs.platforms, 'macos')
+    uses: $/.github/workflows/app-desktop.yml
+    with:
+      app_name: ${{ inputs.app_name }}
+      app_slug: ${{ inputs.app_slug }}
+      bundle_id: ${{ inputs.bundle_id }}
+      app_description: ${{ inputs.app_description }}
+      platforms: ${{ inputs.platforms }}
+      forge_ref: ${{ inputs.forge_ref }}
+      nosql_ref: ${{ inputs.nosql_ref }}
+      ref: ${{ inputs.tag || github.ref }}
+      version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag }}
+    secrets:
+      FORGE_CHECKOUT_TOKEN: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
+
+  android:
+    name: Android build
+    if: contains(inputs.platforms, 'android')
+    uses: $/.github/workflows/app-android.yml
+    with:
+      app_name: ${{ inputs.app_name }}
+      app_slug: ${{ inputs.app_slug }}
+      bundle_id: ${{ inputs.bundle_id }}
+      forge_ref: ${{ inputs.forge_ref }}
+      nosql_ref: ${{ inputs.nosql_ref }}
+      ref: ${{ inputs.tag || github.ref }}
+    secrets:
+      FORGE_CHECKOUT_TOKEN: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
+      ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  publish:
+    name: Publish the GitHub Release
+    needs: [desktop, android]
+    if: >-
+      !cancelled() &&
+      inputs.publish &&
+      (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') &&
+      (needs.desktop.result == 'success' || needs.android.result == 'success') &&
+      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') &&
+      (needs.android.result == 'success' || needs.android.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download every build artifact
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # gh has no checkout to infer the repository from in this job.
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          ls -lR release
+          tag=${TAG#refs/tags/}
+          extra=()
+          [[ $CHANNEL == stable ]] || extra+=(--prerelease)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+          else
+            gh release create "$tag" release/* --title "$tag" --generate-notes "${extra[@]}"
+          fi
+
+  notify:
+    name: Announce the release
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+    steps:
+      - name: Create the Discord forum post
+        if: env.WEBHOOK_URL != ''
+        env:
+          BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          APP_NAME: ${{ inputs.app_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=${TAG#refs/tags/}
+          url=$SERVER_URL/$REPOSITORY/releases/tag/$tag
+          args=(-sS -X POST "$WEBHOOK_URL" -H "Content-Type: application/json")
+          [[ -z $BOT_TOKEN ]] || args+=(-H "Authorization: Bot $BOT_TOKEN")
+          jq -n --arg name "🚀 $APP_NAME (release $tag)" \
+            --arg content "**🚀 New Release Available!**"$'\n\n'"📦 **Version:** $tag"$'\n'"🔗 **Download:** $url" \
+            '{name: $name, auto_archive_duration: 4320, message: {content: $content}}' |
+            curl "${args[@]}" --data @- --fail --show-error

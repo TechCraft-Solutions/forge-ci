@@ -1,0 +1,86 @@
+name: Package a Forge app for Linux
+description: >-
+  Build the Debian package and the AppImage for a Forge app: one launcher, the
+  compiled thin shell and the app content under a single install layout.
+
+inputs:
+  app-dir:
+    description: App checkout, relative to the workspace root
+    default: app
+  app-name:
+    description: Display name (OmniRank)
+    required: true
+  app-slug:
+    description: Content directory, crate and binary name (omnirank)
+    required: true
+  bundle-id:
+    description: Application id (com.tcs.omnirank)
+    required: true
+  binary:
+    description: Compiled binary (default target/release/<app-slug>)
+    default: ""
+  content:
+    description: schemas_db root holding <app-slug>/ (default schemas_db)
+    default: ""
+  out:
+    description: Artifact directory (default dist)
+    default: ""
+  version:
+    description: Version embedded in the package (default <crate version>-<git sha>)
+    default: ""
+  launcher:
+    description: Launcher script (default packaging/launcher/<app-slug>-launcher.sh)
+    default: ""
+  desktop-file:
+    description: Desktop entry (default packaging/<app-slug>.desktop)
+    default: ""
+  icon:
+    description: Icon (default packaging/<app-slug>.svg)
+    default: ""
+  description:
+    description: Debian package description
+    default: ""
+  maintainer:
+    description: Debian package maintainer
+    default: ""
+  deb-arch:
+    description: Debian architecture
+    default: amd64
+  appimage-arch:
+    description: AppImage architecture
+    default: x86_64
+  dry-run:
+    description: Validate the inputs and print the plan; write nothing
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Package
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+        APP_NAME: ${{ inputs.app-name }}
+        APP_SLUG: ${{ inputs.app-slug }}
+        BUNDLE_ID: ${{ inputs.bundle-id }}
+        INPUT_BINARY: ${{ inputs.binary }}
+        INPUT_CONTENT: ${{ inputs.content }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_VERSION: ${{ inputs.version }}
+        LAUNCHER: ${{ inputs.launcher }}
+        DESKTOP_FILE: ${{ inputs.desktop-file }}
+        ICON: ${{ inputs.icon }}
+        DESCRIPTION: ${{ inputs.description }}
+        MAINTAINER: ${{ inputs.maintainer }}
+        DEB_ARCH: ${{ inputs.deb-arch }}
+        APPIMAGE_ARCH: ${{ inputs.appimage-arch }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=()
+        [[ -n $INPUT_BINARY ]] && args+=(--binary "$INPUT_BINARY")
+        [[ -n $INPUT_CONTENT ]] && args+=(--content "$INPUT_CONTENT")
+        [[ -n $INPUT_OUT ]] && args+=(--out "$INPUT_OUT")
+        [[ -n $INPUT_VERSION ]] && args+=(--version "$INPUT_VERSION")
+        [[ $DRY_RUN == true ]] && args+=(--dry-run)
+        bash "$GITHUB_ACTION_PATH/package-linux.sh" "${args[@]}"
