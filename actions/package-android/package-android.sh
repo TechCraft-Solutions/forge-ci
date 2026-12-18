@@ -46,15 +46,15 @@ sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 }
 export ANDROID_NDK_HOME="$sdk/ndk/${ndk_version}"
 
+signed=0
 if [[ -n ${ANDROID_KEY_BASE64:-} ]]; then
   printf '%s' "$ANDROID_KEY_BASE64" | tr -d '\r\n' | base64 -d >"$keystore"
   chmod 600 "$keystore"
-  # The keys file has one password entry: it signs the keystore and the key
-  # inside it.
-  export FORGE_ANDROID_KEYSTORE="$keystore"
-  export FORGE_ANDROID_KEYSTORE_PASSWORD="${ANDROID_KEY_PASSWORD:-}"
-  export FORGE_ANDROID_KEY_ALIAS="${ANDROID_KEY_ALIAS:-}"
-  export FORGE_ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-}"
+  # Signing is done on the finished APK with apksigner (below), not by dx:
+  # dx resolves the jks_file from Dioxus.toml relative to its Android target
+  # dir, so an absolute keystore path becomes a doubled path that Gradle
+  # cannot find (validateSigningRelease fails).
+  signed=1
 else
   echo "::warning::ANDROID_KEY_BASE64 is not set; building an unsigned APK"
 fi
@@ -72,6 +72,27 @@ bash "$workspace/forge/platforms/mobile/scripts/build-app.sh" "$BUNDLE_ID" "$APP
   "${build_args[@]}"
 
 mkdir -p "$out"
-cp "$workspace/forge/platforms/mobile/dist/$APP_SLUG-release.apk" \
-  "$out/$APP_NAME-android-${target%%-*}.apk"
-printf 'package-android: %s\n' "$out/$APP_NAME-android-${target%%-*}.apk"
+apk="$out/$APP_NAME-android-${target%%-*}.apk"
+cp "$workspace/forge/platforms/mobile/dist/$APP_SLUG-release.apk" "$apk"
+
+if ((signed)); then
+  apksigner=$(find "$sdk/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)
+  [[ -n $apksigner ]] || {
+    echo "package-android: apksigner not found under $sdk" >&2
+    exit 2
+  }
+  zipalign=$(dirname -- "$apksigner")/zipalign
+  [[ -x $zipalign ]] || {
+    echo "package-android: zipalign not found beside $apksigner" >&2
+    exit 2
+  }
+  aligned=$apk.aligned
+  "$zipalign" -p -f 4 "$apk" "$aligned"
+  # One password entry in the keys file: it signs the keystore and the key.
+  "$apksigner" sign --ks "$keystore" --ks-key-alias "${ANDROID_KEY_ALIAS:-}" \
+    --ks-pass "pass:${ANDROID_KEY_PASSWORD:-}" \
+    --key-pass "pass:${ANDROID_KEY_PASSWORD:-}" \
+    --out "$apk" "$aligned"
+  rm -f "$aligned"
+fi
+printf 'package-android: %s\n' "$apk"
