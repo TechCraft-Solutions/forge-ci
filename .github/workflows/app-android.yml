@@ -104,6 +104,10 @@ jobs:
 
       - name: Install the Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default 'tools' package no longer exists in current
+          # cmdline-tools (sdkmanager exits 1); install what the build needs below.
+          packages: 'platform-tools'
 
       - name: Install the Android SDK packages and NDK
         run: |
