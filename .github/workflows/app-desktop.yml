@@ -128,7 +128,7 @@ jobs:
           entries=()
           case $want in
             *,linux,*)
-              entries+=("{\"name\":\"linux-x86_64\",\"os\":\"ubuntu-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-linux-x86_64\",\"assets\":\"$APP_DIR/dist/*.deb\\n$APP_DIR/dist/*.AppImage\"}")
+              entries+=("{\"name\":\"linux-x86_64\",\"os\":\"ubuntu-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-linux-x86_64\",\"assets\":\"$APP_DIR/dist/*.deb\\n$APP_DIR/dist/*.AppImage\\n$APP_DIR/dist/*.flatpak\"}")
               ;;
           esac
           case $want in
@@ -237,6 +237,34 @@ jobs:
       - name: Package (Linux)
         if: runner.os == 'Linux'
         uses: $/actions/package-linux
+        env:
+          FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+          FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
+          FORGE_BUILD_MODE: prod
+        with:
+          app-dir: ${{ inputs.app_dir }}
+          app-name: ${{ inputs.app_name }}
+          app-slug: ${{ inputs.app_slug }}
+          bundle-id: ${{ inputs.bundle_id }}
+          binary: target/release/${{ inputs.crate || inputs.app_slug }}
+          content: ${{ inputs.content_dir }}
+          content-mode: ${{ inputs.content_mode }}
+          hub-config: ${{ inputs.hub_config }}
+          version: ${{ inputs.version }}
+          description: ${{ inputs.app_description }}
+
+      - name: Install Flatpak runtime & builder
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//24.08 org.gnome.Sdk//24.08
+
+      - name: Package (Flatpak)
+        if: runner.os == 'Linux'
+        uses: $/actions/package-flatpak
         env:
           FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
           FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
