@@ -1,0 +1,83 @@
+name: Package a Forge app as Flatpak
+description: >-
+  Generate the Flatpak manifest, desktop entry, and AppStream metadata from
+  one shared template parameterized by bundle-id/app-name/app-slug, and build
+  a .flatpak bundle (zero per-app duplication).
+
+inputs:
+  app-dir:
+    description: App checkout, relative to the workspace root
+    default: app
+  app-name:
+    description: Display name (OmniRank)
+    required: true
+  app-slug:
+    description: Crate and binary name (omnirank)
+    required: true
+  bundle-id:
+    description: Reverse-DNS Flatpak app id (com.tcs.omnirank)
+    required: true
+  binary:
+    description: Compiled binary (default target/release/<app-slug>)
+    default: ""
+  content:
+    description: Optional content root (ignored when content-mode=hub)
+    default: ""
+  content-mode:
+    description: "`bundle` stages content; `hub` builds content-free (pulls from MongoDB hub)"
+    default: bundle
+  hub-config:
+    description: Optional hub.env file (FORGE_HUB_URI, FORGE_HUB_DATABASE, FORGE_CHANNEL)
+    default: ""
+  icon:
+    description: SVG icon path (default packaging/<app-slug>.svg)
+    default: ""
+  description:
+    description: Short app summary for desktop & AppStream metadata
+    default: ""
+  runtime-version:
+    description: Freedesktop runtime version
+    default: "24.08"
+  out:
+    description: Artifact directory (default dist)
+    default: ""
+  version:
+    description: Version embedded in metadata (default <crate version>-<git sha>)
+    default: ""
+  dry-run:
+    description: Validate inputs and print generated plan without running flatpak-builder
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Package Flatpak
+      shell: bash
+      env:
+        APP_DIR: ${{ inputs.app-dir }}
+        APP_NAME: ${{ inputs.app-name }}
+        APP_SLUG: ${{ inputs.app-slug }}
+        BUNDLE_ID: ${{ inputs.bundle-id }}
+        INPUT_BINARY: ${{ inputs.binary }}
+        INPUT_CONTENT: ${{ inputs.content }}
+        CONTENT_MODE: ${{ inputs.content-mode }}
+        HUB_CONFIG: ${{ inputs.hub-config }}
+        ICON: ${{ inputs.icon }}
+        DESCRIPTION: ${{ inputs.description }}
+        RUNTIME_VERSION: ${{ inputs.runtime-version }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_VERSION: ${{ inputs.version }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=()
+        [[ -n $INPUT_BINARY ]] && args+=(--binary "$INPUT_BINARY")
+        if [[ $CONTENT_MODE == hub ]]; then
+          args+=(--no-content)
+        elif [[ -n $INPUT_CONTENT ]]; then
+          args+=(--content "$INPUT_CONTENT")
+        fi
+        [[ -n $INPUT_OUT ]] && args+=(--out "$INPUT_OUT")
+        [[ -n $INPUT_VERSION ]] && args+=(--version "$INPUT_VERSION")
+        [[ $DRY_RUN == true ]] && args+=(--dry-run)
+        bash "${{ github.action_path }}/package-flatpak.sh" "${args[@]}"
