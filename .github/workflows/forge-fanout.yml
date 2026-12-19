@@ -1,0 +1,49 @@
+name: Forge Kernel Fan-Out
+
+on:
+  workflow_dispatch:
+    inputs:
+      forge_ref:
+        description: "Forge git tag or ref to roll out (e.g. forge-v0.2.0)"
+        required: true
+        type: string
+      rebuild_apps:
+        description: "Dispatch rebuilds to registered Forge apps"
+        required: true
+        type: boolean
+        default: true
+      forge_notes:
+        description: "Engine release notes included in each app's GitHub Release"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch-apps:
+    name: Dispatch kernel update to registered apps
+    runs-on: ubuntu-latest
+    if: ${{ inputs.rebuild_apps }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fan out repository_dispatch to apps.json
+        env:
+          GH_TOKEN: ${{ secrets.FORGE_DISPATCH_TOKEN || github.token }}
+          FORGE_REF: ${{ inputs.forge_ref }}
+          FORGE_NOTES: ${{ inputs.forge_notes }}
+        run: |
+          set -euo pipefail
+          jq -c '.apps[] | select(.rebuild_on_kernel_update == true)' apps.json | while read -r app; do
+            repo=$(jq -r '.repo' <<<"$app")
+            slug=$(jq -r '.slug' <<<"$app")
+            channel=$(jq -r '.channel' <<<"$app")
+            echo "Dispatching forge-kernel-update ($FORGE_REF, channel=$channel) -> $repo ($slug)"
+            gh api "repos/${repo}/dispatches" \
+              -f event_type="forge-kernel-update" \
+              -f "client_payload[forge_ref]=${FORGE_REF}" \
+              -f "client_payload[channel]=${channel}" \
+              -f "client_payload[forge_notes]=${FORGE_NOTES}"
+          done

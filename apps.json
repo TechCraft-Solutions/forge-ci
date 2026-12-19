@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "organization": "TechCraft-Solutions",
+  "apps": [
+    {
+      "slug": "omnirank",
+      "repo": "TechCraft-Solutions/OmniRank",
+      "bundle_id": "com.tcs.omnirank",
+      "channel": "release",
+      "rebuild_on_kernel_update": true
+    },
+    {
+      "slug": "zenithdb",
+      "repo": "TechCraft-Solutions/ZenithDB",
+      "bundle_id": "com.tcs.zenithdb",
+      "channel": "release",
+      "rebuild_on_kernel_update": true
+    },
+    {
+      "slug": "taskflow",
+      "repo": "TechCraft-Solutions/TaskFlow",
+      "bundle_id": "com.tcs.taskflow",
+      "channel": "release",
+      "rebuild_on_kernel_update": true
+    }
+  ]
+}
