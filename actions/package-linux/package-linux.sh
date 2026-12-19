@@ -126,7 +126,8 @@ else
       [[ -n $req ]] && printf 'Requires: %s\n' "$req"
     done
     printf '\n%%description\n%s\n\n' "$description"
-    printf '%%install\nmkdir -p %%{buildroot}\ncp -a %%{_staged}/. %%{buildroot}/\n\n'
+    # %{buildroot} is the package root (/), and the staged tree is <prefix>/usr.
+    printf '%%install\nmkdir -p %%{buildroot}/usr\ncp -a %%{_staged}/. %%{buildroot}/usr/\n\n'
     printf '%%files\n'
     printf '/usr/bin/%s\n' "$APP_SLUG"
     printf '/usr/lib/%s\n' "$APP_SLUG"
