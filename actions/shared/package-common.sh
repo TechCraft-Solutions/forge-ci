@@ -113,16 +113,46 @@ parse_package_args() {
 }
 
 # The deployment hub this package carries: the environment first, then the
-# --hub-config file. Empty means the package carries none and the first-run
-# setup page asks for the address. A value is never printed.
+# mode's `.env.<mode>`, then --hub-config, then the build mode's default.
+# Empty means the package carries none and the first-run page asks for the
+# address. A value is never printed.
 resolve_hub() {
   hub_uri=${FORGE_HUB_URI:-}
   hub_database=${FORGE_HUB_DATABASE:-}
-  [[ -n $hub_config_file ]] || return 0
-  [[ -f $hub_config_file ]] || {
-    printf 'package: --hub-config %s is not a file\n' "$hub_config_file" >&2
-    exit 2
-  }
+  local mode=${FORGE_BUILD_MODE:-dev}
+  case $mode in
+    dev | prod) ;;
+    *)
+      printf 'package: FORGE_BUILD_MODE must be dev or prod (got an unknown value)\n' >&2
+      exit 2
+      ;;
+  esac
+  local mode_file=$repo_root/.env.$mode
+  [[ -f $mode_file ]] || mode_file=$PWD/.env.$mode
+  if [[ -f $mode_file ]]; then
+    read_hub_file "$mode_file"
+  fi
+  if [[ -n $hub_config_file ]]; then
+    [[ -f $hub_config_file ]] || {
+      printf 'package: --hub-config %s is not a file\n' "$hub_config_file" >&2
+      exit 2
+    }
+    read_hub_file "$hub_config_file"
+  fi
+  # What an unset hub means: dev (default) points at the local authoring
+  # server, prod refuses to build a package that would ask at first run.
+  if [[ -z $hub_uri ]] && { ((no_content)) || [[ -n $hub_database ]]; }; then
+    if [[ $mode == prod ]]; then
+      printf 'package: FORGE_BUILD_MODE=prod needs FORGE_HUB_URI: a package must carry the hub it was built for\n' >&2
+      exit 2
+    fi
+    hub_uri=mongodb://127.0.0.1:27018/
+  fi
+}
+
+# Fill the unset hub variables from one KEY=VALUE file; a key already set
+# stays (the precedence above decides which file is read first).
+read_hub_file() { # <file>
   local line key value
   while IFS= read -r line || [[ -n $line ]]; do
     line=${line#"${line%%[![:space:]]*}"}
@@ -141,11 +171,7 @@ resolve_hub() {
       FORGE_HUB_URI) [[ -n $hub_uri ]] || hub_uri=$value ;;
       FORGE_HUB_DATABASE) [[ -n $hub_database ]] || hub_database=$value ;;
     esac
-  done <"$hub_config_file"
-  if [[ -z $hub_uri && -n $hub_database ]]; then
-    printf 'package: FORGE_HUB_DATABASE is set but FORGE_HUB_URI is not: a hub needs an address\n' >&2
-    exit 2
-  fi
+  done <"$1"
 }
 
 # The inputs every platform needs. A dry run validates them too, so a broken
@@ -274,8 +300,12 @@ stage_hub_config() { # <share-dir>
     {
       printf '# The hub this package was built for. Read by the engine as the\n'
       printf '# packaged deployment config; never part of schemas_db.\n'
-      [[ -n $hub_uri ]] && printf 'FORGE_HUB_URI=%s\n' "$hub_uri"
-      [[ -n $hub_database ]] && printf 'FORGE_HUB_DATABASE=%s\n' "$hub_database"
+      if [[ -n $hub_uri ]]; then
+        printf 'FORGE_HUB_URI=%s\n' "$hub_uri"
+      fi
+      if [[ -n $hub_database ]]; then
+        printf 'FORGE_HUB_DATABASE=%s\n' "$hub_database"
+      fi
     } >"$target"
   )
   chmod 600 "$target"

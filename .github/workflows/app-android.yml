@@ -172,6 +172,7 @@ jobs:
         env:
           FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
           FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
+          FORGE_BUILD_MODE: prod
         with:
           app-dir: ${{ inputs.app_dir }}
           app-name: ${{ inputs.app_name }}

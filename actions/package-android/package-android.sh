@@ -15,7 +15,9 @@
 #
 # Deployment hub: FORGE_HUB_URI/FORGE_HUB_DATABASE (or HUB_CONFIG, a KEY=VALUE
 # file) are forwarded to the mobile build, which embeds them as the package's
-# hub.env. Unset, the package is content-free and asks at first run.
+# hub.env. Unset, a dev build (the default) points at the local authoring
+# server on 27018 and a prod build (FORGE_BUILD_MODE=prod) fails: a release
+# must never ship asking for the address at first run.
 #
 # Output: <app dir>/<out>/<AppName>-android-<arch>.apk
 
@@ -33,6 +35,11 @@ content=${CONTENT_DIR:-schemas_db}
 # production package with NO content - the program pulls its tree from the
 # Forge hub on first run.
 content_mode=${CONTENT_MODE:-bundle}
+mode=${FORGE_BUILD_MODE:-dev}
+if [[ $mode == prod && $content_mode == hub && -z ${FORGE_HUB_URI:-} && -z ${HUB_CONFIG:-} ]]; then
+  echo "package-android: FORGE_BUILD_MODE=prod needs FORGE_HUB_URI (or HUB_CONFIG): a content-free APK must carry the hub it was built for" >&2
+  exit 2
+fi
 out=${OUT:-dist}
 [[ $out == /* ]] || out=$app_dir/$out
 target=${ANDROID_TARGET:-aarch64-linux-android}
