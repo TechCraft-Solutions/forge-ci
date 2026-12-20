@@ -64,6 +64,9 @@ cat >"$metainfo" <<EOF
   <id>$BUNDLE_ID</id>
   <name>$app_name</name>
   <summary>$description</summary>
+  <description>
+    <p>$description</p>
+  </description>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <launchable type="desktop-id">${BUNDLE_ID}.desktop</launchable>
