@@ -93,15 +93,21 @@ for path, doc in docs.items():
             if "run" in step and "shell" not in step:
                 problems.append(f"{rel(path)}: a run step has no shell")
 
-# Workflow-call declarations, to check callers against.
+# Input declarations come from both triggers (a dispatch workflow declares
+# its inputs under `workflow_dispatch`); secret declarations exist only for
+# `workflow_call` - a dispatch-only workflow draws repo/org secrets and has
+# nothing to declare. The third flag says whether secrets must be declared.
 declared = {}
 for path in workflow_paths:
     triggers = docs[path].get("on", docs[path].get(True)) or {}
-    call = triggers.get("workflow_call") if isinstance(triggers, dict) else {}
-    call = call or {}
+    triggers = triggers if isinstance(triggers, dict) else {}
+    call = triggers.get("workflow_call") or {}
+    dispatch = triggers.get("workflow_dispatch") or {}
+    dispatch = dispatch if isinstance(dispatch, dict) else {}
     declared[path] = (
-        set((call.get("inputs") or {})),
+        set((call.get("inputs") or {})) | set((dispatch.get("inputs") or {})),
         set((call.get("secrets") or {})),
+        bool(call),
     )
 
 
@@ -122,12 +128,12 @@ def check_uses(text, where, with_keys, secret_keys):
                 if key not in inputs:
                     problems.append(f"{where}: action input {key} is not declared by {ref}")
         elif target in declared:
-            inputs, secrets = declared[target]
+            inputs, secrets, declares_secrets = declared[target]
             for key in with_keys.pop(ref, ()):
                 if key not in inputs:
                     problems.append(f"{where}: workflow input {key} is not declared by {ref}")
             for key in secret_keys.pop(ref, ()):
-                if key not in secrets:
+                if declares_secrets and key not in secrets:
                     problems.append(f"{where}: workflow secret {key} is not declared by {ref}")
 
 
@@ -147,12 +153,12 @@ for path in workflow_paths:
                 with_keys.setdefault(uses, set()).update(step.get("with") or {})
     check_uses(text, where, with_keys, secret_keys)
 
-    inputs, secrets = declared[path]
+    inputs, secrets, declares_secrets = declared[path]
     for name in sorted(set(re.findall(r"inputs\.([A-Za-z0-9_-]+)", text))):
         if name not in inputs:
             problems.append(f"{where}: input {name} is used but not declared")
     for name in sorted(set(re.findall(r"secrets\.([A-Za-z0-9_-]+)", text))):
-        if name not in secrets:
+        if declares_secrets and name not in secrets:
             problems.append(f"{where}: secret {name} is used but not declared")
 
 for path in action_paths:
