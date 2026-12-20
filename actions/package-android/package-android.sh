@@ -75,6 +75,10 @@ fi
 if [[ -n ${HUB_CONFIG:-} ]]; then
   build_args+=(--hub-config "$HUB_CONFIG")
 fi
+# The app owns its launcher icon (packaging/android/res in its checkout).
+if [[ -d $app_dir/packaging/android/res ]]; then
+  build_args+=(--icon-dir "$app_dir/packaging/android/res")
+fi
 bash "$workspace/forge/platforms/mobile/scripts/build-app.sh" "$BUNDLE_ID" "$APP_NAME" \
   "${build_args[@]}"
 
