@@ -76,6 +76,20 @@ makensis=${MAKENSIS:-}
 if [[ -z $makensis ]] && command -v makensis >/dev/null 2>&1; then
   makensis=$(command -v makensis)
 fi
+if [[ -z $makensis ]]; then
+  # The choco NSIS package installs without a PATH shim; look in its usual
+  # locations (Git Bash paths).
+  for candidate in \
+    "${PROGRAMFILES:-}/NSIS/makensis.exe" \
+    "${PROGRAMW6432:-}/NSIS/makensis.exe" \
+    "/c/Program Files (x86)/NSIS/makensis.exe" \
+    "/c/Program Files/NSIS/makensis.exe"; do
+    if [[ -x $candidate ]]; then
+      makensis=$candidate
+      break
+    fi
+  done
+fi
 # NSIS speaks Windows paths; Git Bash converts with cygpath.
 win_path() {
   if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi

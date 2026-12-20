@@ -19,7 +19,7 @@ source "$script_dir/../shared/package-common.sh"
 parse_package_args "$@"
 require_inputs
 
-runtime_version=${RUNTIME_VERSION:-24.08}
+runtime_version=${RUNTIME_VERSION:-51}
 description=${DESCRIPTION:-"$app_name, a Forge app"}
 icon=$(app_file "${ICON:-}" "packaging/$APP_SLUG.svg")
 
