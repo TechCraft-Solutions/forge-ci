@@ -128,12 +128,12 @@ jobs:
           entries=()
           case $want in
             *,linux,*)
-              entries+=("{\"name\":\"linux-x86_64\",\"os\":\"ubuntu-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-linux-x86_64\",\"assets\":\"$APP_DIR/dist/*.deb\\n$APP_DIR/dist/*.AppImage\\n$APP_DIR/dist/*.flatpak\"}")
+              entries+=("{\"name\":\"linux-x86_64\",\"os\":\"ubuntu-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-linux-x86_64\",\"assets\":\"$APP_DIR/dist/*.deb\\n$APP_DIR/dist/*.rpm\\n$APP_DIR/dist/*.AppImage\\n$APP_DIR/dist/*.flatpak\"}")
               ;;
           esac
           case $want in
             *,windows,*)
-              entries+=("{\"name\":\"windows-x86_64\",\"os\":\"windows-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-windows-x86_64\",\"assets\":\"$APP_DIR/dist/*.zip\"}")
+              entries+=("{\"name\":\"windows-x86_64\",\"os\":\"windows-latest\",\"targets\":\"\",\"artifact\":\"$SLUG-windows-x86_64\",\"assets\":\"$APP_DIR/dist/*.zip\\n$APP_DIR/dist/*-Setup.exe\"}")
               ;;
           esac
           case $want in
