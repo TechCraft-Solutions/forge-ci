@@ -38,4 +38,7 @@ jobs:
           fi
 
       - name: actionlint
-        run: actionlint -color
+        # `$/...` names the repository holding the workflow (valid for local
+        # actions and reusable workflow calls - the release runs use it), a
+        # form actionlint does not know yet. Ignore only those diagnostics.
+        run: actionlint -color -ignore '\$/'
