@@ -37,7 +37,7 @@ inputs:
     default: ""
   runtime-version:
     description: Freedesktop runtime version
-    default: "24.08"
+    default: "51"
   out:
     description: Artifact directory (default dist)
     default: ""
