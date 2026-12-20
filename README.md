@@ -82,6 +82,7 @@ pull-request builds without publishing.
 | `publish` | no | `true` | `false` builds artifacts without a release |
 | `tag` | no | `""` | Existing tag to rebuild (default: the pushed tag) |
 | `forge_ref` | no | `""` | forge commit, overrides the app's pinned refs |
+| `forge_notes` | no | `""` | Engine release notes, published as the "Engine updates (Forge)" section of the release |
 | `nosql_ref` | no | `""` | nosql_orm commit, overrides the app's pinned refs |
 | `content_mode` | no | `bundle` | `bundle` stages schemas_db; `hub` ships NO content (the program pulls its tree from the Forge hub) |
 | `hub_config` | no | `""` | KEY=VALUE file (`FORGE_HUB_URI`, `FORGE_HUB_DATABASE`) staged as `hub.env` |

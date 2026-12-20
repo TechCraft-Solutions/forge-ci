@@ -63,6 +63,14 @@ on:
         required: false
         type: string
         default: ""
+      forge_notes:
+        description: >-
+          Engine release notes for the Forge kernel update that triggered this
+          release; published as the "Engine updates (Forge)" section so every
+          app release separates engine changes from app changes.
+        required: false
+        type: string
+        default: ""
       nosql_ref:
         description: nosql_orm commit (overrides the app's ci/pinned-refs.env)
         required: false
@@ -182,6 +190,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag || github.ref_name }}
           CHANNEL: ${{ inputs.channel }}
+          FORGE_NOTES: ${{ inputs.forge_notes }}
         run: |
           set -euo pipefail
           ls -lR release
@@ -191,7 +200,13 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/* --clobber
           else
-            gh release create "$tag" release/* --title "$tag" --generate-notes "${extra[@]}"
+            # Every release separates the Forge engine update from the app's
+            # own changes; the app section keeps GitHub's generated notes.
+            app_notes=$(gh api "repos/$GH_REPO/releases/generate-notes" \
+              -f tag_name="$tag" --jq .body)
+            notes=$(printf '## Engine updates (Forge)\n%s\n\n## App updates\n%s\n' \
+              "${FORGE_NOTES:-No engine changes.}" "$app_notes")
+            gh release create "$tag" release/* --title "$tag" --notes "$notes" "${extra[@]}"
           fi
 
   notify:

@@ -4,6 +4,9 @@ All notable changes to forge-ci, the shared Forge app release pipeline, are docu
 
 ## [Unreleased]
 
+### Added
+- App releases separate "Engine updates (Forge)" (the `forge_notes` input) from "App updates" (GitHub's generated notes).
+
 ### Fixed
 - Ignore actionlint diagnostics for the `$/` repository shorthand.
 
