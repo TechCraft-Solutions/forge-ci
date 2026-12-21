@@ -8,6 +8,7 @@ All notable changes to forge-ci, the shared Forge app release pipeline, are docu
 - App releases separate "Engine updates (Forge)" (the `forge_notes` input) from "App updates" (GitHub's generated notes).
 
 ### Fixed
+- Android packaging probes `build-app.sh --help` for `--icon-dir`: a stale pinned forge ref warns and keeps the default icon instead of failing the APK build.
 - Ignore actionlint diagnostics for the `$/` repository shorthand.
 
 ## [1.16] - 2026-12-20

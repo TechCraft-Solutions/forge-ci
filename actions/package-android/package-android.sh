@@ -76,8 +76,15 @@ if [[ -n ${HUB_CONFIG:-} ]]; then
   build_args+=(--hub-config "$HUB_CONFIG")
 fi
 # The app owns its launcher icon (packaging/android/res in its checkout).
+# An older pinned forge revision does not know --icon-dir, so the checked-out
+# build-app's own help is probed: a stale pin degrades to the default dx icon
+# with a warning instead of failing the whole APK build.
 if [[ -d $app_dir/packaging/android/res ]]; then
-  build_args+=(--icon-dir "$app_dir/packaging/android/res")
+  if bash "$workspace/forge/platforms/mobile/scripts/build-app.sh" --help 2>&1 | grep -q -- '--icon-dir'; then
+    build_args+=(--icon-dir "$app_dir/packaging/android/res")
+  else
+    echo "::warning::the pinned forge build-app.sh does not support --icon-dir; the APK keeps the default dx icon (bump FORGE_REF to package the app icon)"
+  fi
 fi
 bash "$workspace/forge/platforms/mobile/scripts/build-app.sh" "$BUNDLE_ID" "$APP_NAME" \
   "${build_args[@]}"
