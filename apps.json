@@ -43,6 +43,13 @@
       "bundle_id": "com.tcs.homeinventory",
       "channel": "release",
       "rebuild_on_kernel_update": true
+    },
+    {
+      "slug": "browsy",
+      "repo": "rusnakdima/Browsy",
+      "bundle_id": "com.tcs.browsy",
+      "channel": "release",
+      "rebuild_on_kernel_update": true
     }
   ]
 }

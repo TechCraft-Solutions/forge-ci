@@ -43,6 +43,9 @@ inputs:
   launcher-cmd:
     description: Windows launcher (default packaging/launcher/<app-slug>.cmd)
     default: ""
+  icon:
+    description: Launcher icon for the installer shortcuts (default packaging/<app-slug>.ico)
+    default: ""
   dry-run:
     description: Validate the inputs and print the plan; write nothing
     default: "false"
@@ -64,6 +67,7 @@ runs:
         INPUT_OUT: ${{ inputs.out }}
         INPUT_VERSION: ${{ inputs.version }}
         LAUNCHER_CMD: ${{ inputs.launcher-cmd }}
+        ICON: ${{ inputs.icon }}
         DRY_RUN: ${{ inputs.dry-run }}
       run: |
         set -euo pipefail

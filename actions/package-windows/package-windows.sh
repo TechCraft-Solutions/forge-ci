@@ -9,6 +9,7 @@
 # The zip unpacks to a folder holding:
 #   <slug>.exe                     the compiled thin shell
 #   <slug>.cmd                     launcher (seeds content, runs the app)
+#   <slug>.ico                     launcher icon (installer shortcuts)
 #   share/<slug>/schemas_db/       app content
 #   share/<slug>/content-version
 #
@@ -32,6 +33,7 @@ fi
 require_inputs
 
 launcher_cmd=$(app_file "${LAUNCHER_CMD:-}" "packaging/launcher/$APP_SLUG.cmd")
+icon=$(app_file "${ICON:-}" "packaging/$APP_SLUG.ico")
 
 stage=$out/$APP_SLUG-windows-x86_64
 zip=$out/$APP_SLUG-windows-x86_64.zip
@@ -44,6 +46,7 @@ run rm -rf "$stage" "$zip"
 run mkdir -p "$stage"
 run cp "$binary" "$stage/$APP_SLUG.exe"
 run cp "$launcher_cmd" "$stage/$APP_SLUG.cmd"
+run cp "$icon" "$stage/$APP_SLUG.ico"
 stage_content "$stage/share/$APP_SLUG"
 
 if ((dry_run)); then
@@ -122,9 +125,9 @@ Section "Install"
   SetOutPath "\$INSTDIR"
   File /r "$(win_path "$stage")\\*.*"
   WriteUninstaller "\$INSTDIR\\uninstall.exe"
-  CreateShortcut "\$DESKTOP\\$app_name.lnk" "\$INSTDIR\\$APP_SLUG.cmd"
+  CreateShortcut "\$DESKTOP\\$app_name.lnk" "\$INSTDIR\\$APP_SLUG.cmd" "" "\$INSTDIR\\$APP_SLUG.ico"
   CreateDirectory "\$SMPROGRAMS\\$app_name"
-  CreateShortcut "\$SMPROGRAMS\\$app_name\\$app_name.lnk" "\$INSTDIR\\$APP_SLUG.cmd"
+  CreateShortcut "\$SMPROGRAMS\\$app_name\\$app_name.lnk" "\$INSTDIR\\$APP_SLUG.cmd" "" "\$INSTDIR\\$APP_SLUG.ico"
   CreateShortcut "\$SMPROGRAMS\\$app_name\\Uninstall.lnk" "\$INSTDIR\\uninstall.exe"
   WriteRegStr HKCU "Software\\$app_name" "InstallDir" "\$INSTDIR"
 SectionEnd

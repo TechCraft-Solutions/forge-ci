@@ -12,6 +12,7 @@
 #   <AppName>.app/Contents/MacOS/<slug>-bin         the compiled thin shell
 #   <AppName>.app/Contents/Resources/schemas_db/    app content
 #   <AppName>.app/Contents/Resources/content-version
+#   <AppName>.app/Contents/Resources/<slug>.icns    app icon
 #   <AppName>.app/Contents/Info.plist
 #
 # --binary may be a universal binary (lipo of the arm64 and x86_64 builds).
@@ -29,6 +30,7 @@ parse_package_args "$@"
 require_inputs
 
 launcher=$(app_file "${LAUNCHER:-}" "packaging/launcher/$APP_SLUG-launcher.sh")
+icon=$(app_file "${ICON:-}" "packaging/$APP_SLUG.icns")
 
 app=$out/$app_name.app
 dmg_root=$out/macos-dmg
@@ -41,9 +43,11 @@ run mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 run install -m 755 "$binary" "$app/Contents/MacOS/$APP_SLUG-bin"
 run install -m 755 "$launcher" "$app/Contents/MacOS/$app_name"
 stage_content "$app/Contents/Resources"
+run install -m 644 "$icon" "$app/Contents/Resources/$APP_SLUG.icns"
 
 if ((dry_run)); then
-  printf '  + write %s/Contents/Info.plist (CFBundleIdentifier %s)\n' "$app" "$BUNDLE_ID"
+  printf '  + write %s/Contents/Info.plist (CFBundleIdentifier %s, CFBundleIconFile %s.icns)\n' \
+    "$app" "$BUNDLE_ID" "$APP_SLUG"
   printf '  + codesign --force --sign - %s\n' "$app"
   printf '  + mkdir -p %s && cp -R %s %s/ && ln -s /Applications %s/Applications\n' \
     "$dmg_root" "$app" "$dmg_root" "$dmg_root"
@@ -58,6 +62,7 @@ else
   <key>CFBundleName</key><string>$app_name</string>
   <key>CFBundleDisplayName</key><string>$app_name</string>
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+  <key>CFBundleIconFile</key><string>$APP_SLUG.icns</string>
   <key>CFBundleExecutable</key><string>$app_name</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${short_version}</string>

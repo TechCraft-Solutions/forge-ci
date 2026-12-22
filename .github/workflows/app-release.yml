@@ -166,24 +166,39 @@ jobs:
   publish:
     name: Publish the GitHub Release
     needs: [desktop, android]
+    # Publish whatever this run managed to build. A platform that never got a
+    # runner (GitHub cancels a hosted job it cannot acquire - e.g. macOS arm64
+    # capacity) or that failed must not block the release of the others: a
+    # cancelled desktop call can still have uploaded linux/windows artifacts.
+    # The download step is the source of truth; without artifacts nothing is
+    # published. Re-running the failed jobs later re-runs this job too, and the
+    # artifacts of the first attempt are still attached to the run.
     if: >-
       !cancelled() &&
       inputs.publish &&
       (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') &&
-      (needs.desktop.result == 'success' || needs.android.result == 'success') &&
-      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') &&
-      (needs.android.result == 'success' || needs.android.result == 'skipped')
+      (needs.desktop.result == 'success' ||
+       needs.android.result == 'success' ||
+       needs.desktop.result == 'cancelled' ||
+       needs.android.result == 'cancelled')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Download every build artifact
+        id: download
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           path: release
           merge-multiple: true
 
+      - name: Report an empty release
+        if: steps.download.outcome != 'success'
+        run: echo "::warning::No build artifacts were produced by this run; nothing to publish."
+
       - name: Publish
+        if: steps.download.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           # gh has no checkout to infer the repository from in this job.

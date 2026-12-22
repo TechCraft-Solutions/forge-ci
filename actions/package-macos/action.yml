@@ -43,6 +43,9 @@ inputs:
   launcher:
     description: Launcher script (default packaging/launcher/<app-slug>-launcher.sh)
     default: ""
+  icon:
+    description: App icon (default packaging/<app-slug>.icns)
+    default: ""
   dry-run:
     description: Validate the inputs and print the plan; write nothing
     default: "false"
@@ -64,6 +67,7 @@ runs:
         INPUT_OUT: ${{ inputs.out }}
         INPUT_VERSION: ${{ inputs.version }}
         LAUNCHER: ${{ inputs.launcher }}
+        ICON: ${{ inputs.icon }}
         DRY_RUN: ${{ inputs.dry-run }}
       run: |
         set -euo pipefail
