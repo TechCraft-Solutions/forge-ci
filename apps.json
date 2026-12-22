@@ -22,6 +22,27 @@
       "bundle_id": "com.tcs.taskflow",
       "channel": "release",
       "rebuild_on_kernel_update": true
+    },
+    {
+      "slug": "anvil",
+      "repo": "rusnakdima/Anvil",
+      "bundle_id": "com.tcs.anvil",
+      "channel": "release",
+      "rebuild_on_kernel_update": true
+    },
+    {
+      "slug": "tictactoe",
+      "repo": "rusnakdima/TicTacToe",
+      "bundle_id": "com.tcs.tictactoe",
+      "channel": "release",
+      "rebuild_on_kernel_update": true
+    },
+    {
+      "slug": "homeinventory",
+      "repo": "rusnakdima/Homeinventory",
+      "bundle_id": "com.tcs.homeinventory",
+      "channel": "release",
+      "rebuild_on_kernel_update": true
     }
   ]
 }
