@@ -77,6 +77,7 @@ runs:
         elif [[ -n $INPUT_CONTENT ]]; then
           args+=(--content "$INPUT_CONTENT")
         fi
+        [[ -n $HUB_CONFIG ]] && args+=(--hub-config "$HUB_CONFIG")
         [[ -n $INPUT_OUT ]] && args+=(--out "$INPUT_OUT")
         [[ -n $INPUT_VERSION ]] && args+=(--version "$INPUT_VERSION")
         [[ $DRY_RUN == true ]] && args+=(--dry-run)
