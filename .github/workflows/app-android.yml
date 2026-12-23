@@ -162,9 +162,14 @@ jobs:
           targets: ${{ env.ANDROID_TARGET }},x86_64-linux-android
 
       - name: Cache cargo
+        # One cache per app + platform: the registry and the job's target dir
+        # (rust-cache's defaults) keyed on the toolchain (rust-cache prefix),
+        # the Cargo.lock hashes and the Android target.
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ inputs.app_dir }}
+          shared-key: ${{ inputs.app_slug }}-android
+          key: ${{ hashFiles('**/Cargo.lock') }}-${{ env.ANDROID_TARGET }}
           cache-on-failure: true
 
       - name: Package the APK

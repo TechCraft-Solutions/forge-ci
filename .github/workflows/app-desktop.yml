@@ -138,7 +138,11 @@ jobs:
           esac
           case $want in
             *,macos,*)
-              entries+=("{\"name\":\"macos-universal\",\"os\":\"macos-15-intel\",\"targets\":\"aarch64-apple-darwin,x86_64-apple-darwin\",\"artifact\":\"$SLUG-macos-universal\",\"assets\":\"$APP_DIR/dist/*.dmg\\n$APP_DIR/dist/*.zip\"}")
+              # continue_error: the hosted macOS pool is capacity-constrained;
+              # a missing runner must not fail a release whose other platforms
+              # (and the publish job) succeeded. The macOS artifacts resume
+              # automatically when a runner is available.
+              entries+=("{\"name\":\"macos-universal\",\"os\":\"macos-15-intel\",\"targets\":\"aarch64-apple-darwin,x86_64-apple-darwin\",\"artifact\":\"$SLUG-macos-universal\",\"assets\":\"$APP_DIR/dist/*.dmg\\n$APP_DIR/dist/*.zip\",\"continue_error\":true}")
               ;;
           esac
           if ((${#entries[@]} == 0)); then
@@ -151,6 +155,9 @@ jobs:
     name: ${{ matrix.name }}
     needs: plan
     timeout-minutes: 120
+    # Only the macOS entry sets continue_error (the hosted pool is
+    # capacity-constrained); every other platform keeps its failure required.
+    continue-on-error: ${{ matrix.continue_error == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -208,9 +215,14 @@ jobs:
           targets: ${{ matrix.targets }}
 
       - name: Cache cargo
+        # One cache per app + platform: the registry and the job's target dir
+        # (rust-cache's defaults) keyed on the toolchain (rust-cache prefix),
+        # the Cargo.lock hashes and the matrix platform.
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ inputs.app_dir }}
+          shared-key: ${{ inputs.app_slug }}-${{ matrix.name }}
+          key: ${{ hashFiles('**/Cargo.lock') }}
           cache-on-failure: true
 
       - name: Build (Linux and Windows)
