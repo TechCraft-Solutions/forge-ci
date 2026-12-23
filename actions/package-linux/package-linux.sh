@@ -17,7 +17,9 @@
 #
 # App files default to the conventional paths (packaging/launcher/
 # <slug>-launcher.sh, packaging/<slug>.desktop, packaging/<slug>.svg) and can
-# be overridden with LAUNCHER / DESKTOP_FILE / ICON.
+# be overridden with LAUNCHER / DESKTOP_FILE / ICON. The AppImage also needs a
+# <slug>.png at the AppDir top level: packaging/<slug>.png is used when it
+# exists, otherwise the svg is rendered with rsvg-convert or ImageMagick.
 #
 # Usage: package-linux.sh [--binary PATH] [--content DIR] [--out DIR]
 #                         [--version VERSION] [--dry-run]
@@ -156,6 +158,21 @@ run mkdir -p "$appdir"
 run cp -R "$usr" "$appdir/usr"
 run cp "$desktop_file" "$appdir/$APP_SLUG.desktop"
 run cp "$icon" "$appdir/$APP_SLUG.svg"
+# appimagetool builds the AppImage root .DirIcon from a PNG (or XPM) at the
+# AppDir top level; an SVG is never considered. Stage the checked-in
+# packaging/<slug>.png, or render the svg when it is missing.
+png_icon=$repo_root/packaging/$APP_SLUG.png
+if [[ -f $png_icon ]]; then
+  run cp "$png_icon" "$appdir/$APP_SLUG.png"
+elif command -v rsvg-convert >/dev/null 2>&1; then
+  run rsvg-convert -w 256 -h 256 -o "$appdir/$APP_SLUG.png" "$icon"
+elif command -v convert >/dev/null 2>&1; then
+  run convert -background none -density 384 "$icon" \
+    -resize 256x256 -gravity center -extent 256x256 "$appdir/$APP_SLUG.png"
+else
+  echo "package-linux: no PNG icon for the AppImage: add packaging/$APP_SLUG.png (256x256) or install rsvg-convert / ImageMagick to render $icon" >&2
+  exit 2
+fi
 # The AppImage is portable: every directly linked library the packages do not
 # declare as a system dependency travels inside it. libxdo (linked by the GTK
 # menu crate) is the one such library today; resolve it by soname from the
