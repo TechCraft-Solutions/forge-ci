@@ -138,7 +138,7 @@ jobs:
           esac
           case $want in
             *,macos,*)
-              entries+=("{\"name\":\"macos-universal\",\"os\":\"macos-latest\",\"targets\":\"aarch64-apple-darwin,x86_64-apple-darwin\",\"artifact\":\"$SLUG-macos-universal\",\"assets\":\"$APP_DIR/dist/*.dmg\\n$APP_DIR/dist/*.zip\"}")
+              entries+=("{\"name\":\"macos-universal\",\"os\":\"macos-15-intel\",\"targets\":\"aarch64-apple-darwin,x86_64-apple-darwin\",\"artifact\":\"$SLUG-macos-universal\",\"assets\":\"$APP_DIR/dist/*.dmg\\n$APP_DIR/dist/*.zip\"}")
               ;;
           esac
           if ((${#entries[@]} == 0)); then
