@@ -25,28 +25,28 @@
     },
     {
       "slug": "anvil",
-      "repo": "rusnakdima/Anvil",
+      "repo": "TechCraft-Solutions/Anvil",
       "bundle_id": "com.tcs.anvil",
       "channel": "release",
       "rebuild_on_kernel_update": true
     },
     {
       "slug": "tictactoe",
-      "repo": "rusnakdima/TicTacToe",
+      "repo": "TechCraft-Solutions/TicTacToe",
       "bundle_id": "com.tcs.tictactoe",
       "channel": "release",
       "rebuild_on_kernel_update": true
     },
     {
       "slug": "homeinventory",
-      "repo": "rusnakdima/Homeinventory",
+      "repo": "TechCraft-Solutions/HomeInventory",
       "bundle_id": "com.tcs.homeinventory",
       "channel": "release",
       "rebuild_on_kernel_update": true
     },
     {
       "slug": "browsy",
-      "repo": "rusnakdima/Browsy",
+      "repo": "TechCraft-Solutions/Browsy",
       "bundle_id": "com.tcs.browsy",
       "channel": "release",
       "rebuild_on_kernel_update": true
