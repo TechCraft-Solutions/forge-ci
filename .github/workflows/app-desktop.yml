@@ -40,6 +40,11 @@ on:
         required: false
         type: string
         default: linux,windows,macos
+      organization_forge:
+        description: Use the TechCraft-Solutions Forge repository for this build
+        required: false
+        type: boolean
+        default: false
       forge_ref:
         description: forge commit (overrides the app's ci/pinned-refs.env)
         required: false
@@ -179,6 +184,7 @@ jobs:
           app-dir: ${{ inputs.app_dir }}
           app-slug: ${{ inputs.app_slug }}
           pinned-refs: ${{ inputs.pinned_refs }}
+          forge-repo-url: ${{ inputs.organization_forge && 'https://github.com/TechCraft-Solutions/forge.git' || '' }}
           forge-ref: ${{ inputs.forge_ref }}
           nosql-ref: ${{ inputs.nosql_ref }}
           content-mode: ${{ inputs.content_mode }}

@@ -58,6 +58,11 @@ on:
         required: false
         type: string
         default: ""
+      organization_forge:
+        description: Use the TechCraft-Solutions Forge repository for this build
+        required: false
+        type: boolean
+        default: false
       forge_ref:
         description: forge commit (overrides the app's ci/pinned-refs.env)
         required: false
@@ -131,6 +136,7 @@ jobs:
       bundle_id: ${{ inputs.bundle_id }}
       app_description: ${{ inputs.app_description }}
       platforms: ${{ inputs.platforms }}
+      organization_forge: ${{ inputs.organization_forge }}
       forge_ref: ${{ inputs.forge_ref }}
       nosql_ref: ${{ inputs.nosql_ref }}
       content_mode: ${{ inputs.content_mode }}
@@ -150,6 +156,7 @@ jobs:
       app_name: ${{ inputs.app_name }}
       app_slug: ${{ inputs.app_slug }}
       bundle_id: ${{ inputs.bundle_id }}
+      organization_forge: ${{ inputs.organization_forge }}
       forge_ref: ${{ inputs.forge_ref }}
       nosql_ref: ${{ inputs.nosql_ref }}
       content_mode: ${{ inputs.content_mode }}
