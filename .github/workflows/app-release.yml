@@ -91,8 +91,7 @@ on:
         default: bundle
       hub_config:
         description: >-
-          Optional KEY=VALUE file (FORGE_HUB_URI, FORGE_HUB_DATABASE) staged
-          into the package as hub.env
+          Deprecated. File-based credentials cannot be verified by the release job.
         required: false
         type: string
         default: ""
@@ -112,8 +111,8 @@ on:
       DISCORD_BOT_TOKEN:
         description: Bot token for the Discord release announcement
         required: false
-      FORGE_HUB_URI:
-        description: MongoDB URI of the Forge hub, embedded as the package deployment config
+      FORGE_PUBLIC_HUB_URI:
+        description: Public read-only schema connection for hub packages
         required: false
       FORGE_HUB_DATABASE:
         description: Database name inside the hub (default Schemas)
@@ -123,7 +122,45 @@ on:
         required: false
 
 jobs:
+  verify-client:
+    name: Check public hub permissions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Reject unverified deployment files
+        if: inputs.hub_config != ''
+        run: |
+          echo "::error::Use FORGE_PUBLIC_HUB_URI for a verified hub package."
+          exit 1
+      - name: Require a dedicated reader for hub packages
+        if: inputs.content_mode == 'hub'
+        env:
+          HAS_READER: ${{ secrets.FORGE_PUBLIC_HUB_URI != '' }}
+        run: |
+          if [[ "$HAS_READER" != true ]]; then
+            echo "::error::Configure FORGE_PUBLIC_HUB_URI for this application."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        if: inputs.content_mode == 'hub'
+        with:
+          repository: rusnakdima/nosql_orm
+          ref: 5c4ec7ae46aadcaf251dd64907a38cf35917b8b8
+          persist-credentials: false
+      - name: Build permission check
+        if: inputs.content_mode == 'hub'
+        run: cargo build --features mongo --bin forge-check-client
+      - name: Require scoped read access before embedding the connection
+        if: inputs.content_mode == 'hub'
+        env:
+          FORGE_HUB_URI: ${{ secrets.FORGE_PUBLIC_HUB_URI }}
+          FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
+        run: target/debug/forge-check-client
+
   desktop:
+    needs: verify-client
     name: Desktop builds
     if: >-
       contains(inputs.platforms, 'linux') ||
@@ -145,10 +182,11 @@ jobs:
       version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag }}
     secrets:
       FORGE_CHECKOUT_TOKEN: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
-      FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+      FORGE_HUB_URI: ${{ inputs.content_mode == 'hub' && secrets.FORGE_PUBLIC_HUB_URI || '' }}
       FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
 
   android:
+    needs: verify-client
     name: Android build
     if: contains(inputs.platforms, 'android')
     uses: $/.github/workflows/app-android.yml
@@ -164,7 +202,7 @@ jobs:
       ref: ${{ inputs.tag || github.ref }}
     secrets:
       FORGE_CHECKOUT_TOKEN: ${{ secrets.FORGE_CHECKOUT_TOKEN }}
-      FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
+      FORGE_HUB_URI: ${{ inputs.content_mode == 'hub' && secrets.FORGE_PUBLIC_HUB_URI || '' }}
       FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
       ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
