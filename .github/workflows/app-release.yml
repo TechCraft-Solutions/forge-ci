@@ -211,16 +211,15 @@ jobs:
   publish:
     name: Publish the GitHub Release
     needs: [desktop, android]
-    # A successful Android build cannot stand in for a requested macOS build.
+    # Require every requested platform group, including Android.
     if: >-
       !cancelled() &&
       inputs.publish &&
-      (!contains(inputs.platforms, 'macos') || needs.desktop.result == 'success') &&
       (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') &&
-      (needs.desktop.result == 'success' ||
-       needs.android.result == 'success' ||
-       needs.desktop.result == 'cancelled' ||
-       needs.android.result == 'cancelled')
+      (needs.desktop.result == 'success' || needs.android.result == 'success') &&
+      (!contains(inputs.platforms, 'android') || needs.android.result == 'success') &&
+      (!(contains(inputs.platforms, 'linux') || contains(inputs.platforms, 'windows') ||
+         contains(inputs.platforms, 'macos')) || needs.desktop.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write

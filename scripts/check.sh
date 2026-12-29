@@ -190,6 +190,12 @@ else
   echo "skip  YAML and structure checks (PyYAML not installed)"
 fi
 
+if bash "$root/scripts/tests/test-linux-versions.sh"; then
+  ok "Linux preview and stable versions"
+else
+  bad "Linux preview and stable versions"
+fi
+
 if ((fail)); then
   echo "check: FAILED" >&2
   exit 1

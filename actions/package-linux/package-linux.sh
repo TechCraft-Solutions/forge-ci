@@ -94,7 +94,14 @@ fi
 # --- rpm --------------------------------------------------------------------
 
 rpm_arch=${RPM_ARCH:-x86_64}
-rpm_file=$out/${APP_SLUG}-${version}-1.${rpm_arch}.rpm
+# RPM reserves '-' for the release separator. Sort a preview before the
+# corresponding stable build and preserve the original Debian/AppImage IDs.
+rpm_version=$version
+if [[ $version == *-* ]]; then
+  suffix=${version#*-}
+  rpm_version="${version%%-*}~${suffix//-/.}"
+fi
+rpm_file=$out/${APP_SLUG}-${rpm_version}-1.${rpm_arch}.rpm
 rpm_top=$out/rpmbuild
 rpm_spec=$rpm_top/SPECS/$APP_SLUG.spec
 rpm_requires=${RPM_REQUIRES:-webkit2gtk4.1, gtk3, libxdo}
@@ -102,7 +109,7 @@ rpm_license=${RPM_LICENSE:-MIT}
 run rm -rf "$rpm_top"
 if ((dry_run)); then
   printf '  + write %s (Package: %s, Version: %s, Requires: %s)\n' \
-    "$rpm_spec" "$APP_SLUG" "$version" "$rpm_requires"
+    "$rpm_spec" "$APP_SLUG" "$rpm_version" "$rpm_requires"
   printf '  + rpmbuild -bb --define _topdir\=%s --define _rpmdir\=%s --define _staged\=%s %s\n' \
     "$rpm_top" "$out" "$usr" "$rpm_spec"
   printf '  + move %s/%s/*.rpm -> %s\n' "$out" "$rpm_arch" "$rpm_file"
@@ -116,7 +123,7 @@ else
     "$rpm_top/SOURCES" "$rpm_top/SPECS" "$rpm_top/SRPMS"
   {
     printf 'Name: %s\n' "$APP_SLUG"
-    printf 'Version: %s\n' "$version"
+    printf 'Version: %s\n' "$rpm_version"
     printf 'Release: 1\n'
     printf 'Summary: %s\n' "$description"
     printf 'License: %s\n' "$rpm_license"
