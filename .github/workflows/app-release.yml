@@ -211,16 +211,11 @@ jobs:
   publish:
     name: Publish the GitHub Release
     needs: [desktop, android]
-    # Publish whatever this run managed to build. A platform that never got a
-    # runner (GitHub cancels a hosted job it cannot acquire - e.g. macOS arm64
-    # capacity) or that failed must not block the release of the others: a
-    # cancelled desktop call can still have uploaded linux/windows artifacts.
-    # The download step is the source of truth; without artifacts nothing is
-    # published. Re-running the failed jobs later re-runs this job too, and the
-    # artifacts of the first attempt are still attached to the run.
+    # A successful Android build cannot stand in for a requested macOS build.
     if: >-
       !cancelled() &&
       inputs.publish &&
+      (!contains(inputs.platforms, 'macos') || needs.desktop.result == 'success') &&
       (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '') &&
       (needs.desktop.result == 'success' ||
        needs.android.result == 'success' ||
@@ -237,6 +232,21 @@ jobs:
         with:
           path: release
           merge-multiple: true
+
+      - name: Require both macOS packages
+        if: contains(inputs.platforms, 'macos')
+        shell: bash
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+        run: |
+          set -euo pipefail
+          for extension in dmg zip; do
+            files=(release/"$APP_NAME"-*-macos-universal."$extension")
+            [[ ${#files[@]} == 1 && -s ${files[0]} ]] || {
+              echo "::error::Expected exactly one nonempty universal macOS $extension"
+              exit 1
+            }
+          done
 
       - name: Report an empty release
         if: steps.download.outcome != 'success'

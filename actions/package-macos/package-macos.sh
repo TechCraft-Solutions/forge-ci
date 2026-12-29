@@ -48,7 +48,9 @@ run install -m 644 "$icon" "$app/Contents/Resources/$APP_SLUG.icns"
 if ((dry_run)); then
   printf '  + write %s/Contents/Info.plist (CFBundleIdentifier %s, CFBundleIconFile %s.icns)\n' \
     "$app" "$BUNDLE_ID" "$APP_SLUG"
+  printf '  + verify or ad-hoc sign %s/Contents/MacOS/%s-bin\n' "$app" "$APP_SLUG"
   printf '  + codesign --force --sign - %s\n' "$app"
+  printf '  + codesign --verify --deep --strict %s\n' "$app"
   printf '  + mkdir -p %s && cp -R %s %s/ && ln -s /Applications %s/Applications\n' \
     "$dmg_root" "$app" "$dmg_root" "$dmg_root"
   printf '  + hdiutil create -volname %s -srcfolder %s -ov -format UDZO %s\n' "$app_name" "$dmg_root" "$dmg"
@@ -74,8 +76,14 @@ else
 EOF
   # Ad-hoc signature: the bundle is consistent for local use; notarization
   # needs an Apple Developer certificate and is a release-time decision.
-  codesign --force --sign - "$app" >/dev/null 2>&1 ||
-    echo "package-macos: codesign unavailable; leaving the bundle unsigned" >&2
+  # The launcher is the main executable. Sign the nested Mach-O first so
+  # the outer signature can seal it. Keep a valid existing signature.
+  nested="$app/Contents/MacOS/$APP_SLUG-bin"
+  if ! codesign --verify --strict "$nested" 2>/dev/null; then
+    codesign --force --sign - "$nested"
+  fi
+  codesign --force --sign - "$app"
+  codesign --verify --deep --strict "$app"
 
   mkdir -p "$dmg_root"
   cp -R "$app" "$dmg_root/"

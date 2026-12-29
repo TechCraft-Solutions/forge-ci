@@ -143,11 +143,7 @@ jobs:
           esac
           case $want in
             *,macos,*)
-              # continue_error: the hosted macOS pool is capacity-constrained;
-              # a missing runner must not fail a release whose other platforms
-              # (and the publish job) succeeded. The macOS artifacts resume
-              # automatically when a runner is available.
-              entries+=("{\"name\":\"macos-universal\",\"os\":\"macos-15-intel\",\"targets\":\"aarch64-apple-darwin,x86_64-apple-darwin\",\"artifact\":\"$SLUG-macos-universal\",\"assets\":\"$APP_DIR/dist/*.dmg\\n$APP_DIR/dist/*.zip\",\"continue_error\":true}")
+              entries+=("{\"name\":\"macos-universal\",\"os\":\"macos-15-intel\",\"targets\":\"aarch64-apple-darwin,x86_64-apple-darwin\",\"artifact\":\"$SLUG-macos-universal\",\"assets\":\"$APP_DIR/dist/*.dmg\\n$APP_DIR/dist/*.zip\"}")
               ;;
           esac
           if ((${#entries[@]} == 0)); then
@@ -160,9 +156,6 @@ jobs:
     name: ${{ matrix.name }}
     needs: plan
     timeout-minutes: 120
-    # Only the macOS entry sets continue_error (the hosted pool is
-    # capacity-constrained); every other platform keeps its failure required.
-    continue-on-error: ${{ matrix.continue_error == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -251,6 +244,8 @@ jobs:
           lipo -create -output "dist/$CRATE-universal" \
             "target/aarch64-apple-darwin/release/$CRATE" \
             "target/x86_64-apple-darwin/release/$CRATE"
+
+          lipo "dist/$CRATE-universal" -verify_arch arm64 x86_64
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
