@@ -95,6 +95,11 @@ while read -r soname path; do
   printf 'package-flatpak: bundling %s (not in the runtime)\n' "$soname"
 done < <(ldd "$binary" 2>/dev/null | awk '/=> \// {print $1, $3}')
 
+# Capture the checked mode before flatpak-builder imports the sources.
+hub_mode=600
+if [[ -f $stage/hub.env ]]; then
+  hub_mode=$(stat -c %a "$stage/hub.env")
+fi
 cat >"$manifest" <<EOF
 id: $BUNDLE_ID
 runtime: org.gnome.Platform
@@ -116,7 +121,7 @@ modules:
       - install -Dm644 ${BUNDLE_ID}.svg /app/share/icons/hicolor/scalable/apps/${BUNDLE_ID}.svg
       - install -Dm644 ${BUNDLE_ID}.desktop /app/share/applications/${BUNDLE_ID}.desktop
       - install -Dm644 ${BUNDLE_ID}.metainfo.xml /app/share/metainfo/${BUNDLE_ID}.metainfo.xml
-      - if [ -f hub.env ]; then install -Dm600 hub.env /app/bin/hub.env; fi
+      - if [ -f hub.env ]; then install -Dm$hub_mode hub.env /app/bin/hub.env; fi
 $bundle_install
     sources:
       - type: dir

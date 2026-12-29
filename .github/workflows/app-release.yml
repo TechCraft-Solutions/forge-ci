@@ -177,6 +177,7 @@ jobs:
       forge_ref: ${{ inputs.forge_ref }}
       nosql_ref: ${{ inputs.nosql_ref }}
       content_mode: ${{ inputs.content_mode }}
+      verified_public_reader: ${{ inputs.content_mode == 'hub' && needs.verify-client.result == 'success' }}
       hub_config: ${{ inputs.hub_config }}
       ref: ${{ inputs.tag || github.ref }}
       version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag }}

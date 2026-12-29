@@ -271,8 +271,8 @@ mask_hub_uri() { # <uri>
   printf '%s%s' "$scheme" "$rest"
 }
 
-# Stage the deployment hub as `hub.env` in the <share dir>, owner-only (it
-# holds a credential), or print the masked plan during a dry run. A launcher
+# Stage the deployment hub as `hub.env` in the <share dir>, owner-only by default
+# (except verified public Linux installers), or print the masked plan during a dry run. A launcher
 # seeds the file into the app-data directory; nothing here goes into
 # schemas_db or shared content.
 stage_hub_config() { # <share-dir>
@@ -288,10 +288,19 @@ stage_hub_config() { # <share-dir>
     printf 'package: FORGE_HUB_URI contains whitespace\n' >&2
     exit 2
   fi
-  local target=$1/hub.env
+  local target=$1/hub.env mode=600
+  if [[ ${FORGE_PUBLIC_READER_VERIFIED:-false} == true ]]; then
+    # A system install belongs to root. Only distribute the exact reader
+    # passed by the permission job, never a fallback or a private file.
+    if [[ -z ${FORGE_HUB_URI:-} || $hub_uri != "$FORGE_HUB_URI" || -n $hub_config_file ]]; then
+      echo 'package: verified public reader must come directly from the environment' >&2
+      exit 2
+    fi
+    mode=644
+  fi
   if ((dry_run)); then
-    printf '  + write %s (FORGE_HUB_URI=%s, FORGE_HUB_DATABASE=%s) mode 600\n' \
-      "$target" "$(mask_hub_uri "$hub_uri")" "${hub_database:-<default>}"
+    printf '  + write %s (FORGE_HUB_URI=%s, FORGE_HUB_DATABASE=%s) mode %s\n' \
+      "$target" "$(mask_hub_uri "$hub_uri")" "${hub_database:-<default>}" "$mode"
     return 0
   fi
   run mkdir -p "$1"
@@ -308,5 +317,5 @@ stage_hub_config() { # <share-dir>
       fi
     } >"$target"
   )
-  chmod 600 "$target"
+  chmod "$mode" "$target"
 }

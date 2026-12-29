@@ -20,3 +20,15 @@ check_version() {
 check_version 0.1.1-374088b '0.1.1~374088b'
 check_version v0.1.1-rc-2 '0.1.1~rc.2'
 check_version v0.1.1 0.1.1
+
+# Installed packages are root-owned. Private deployments stay owner-only.
+export FORGE_HUB_URI=mongodb://127.0.0.1:27018/
+for format in linux flatpak; do
+  plan=(bash "$root/actions/package-$format/package-$format.sh" --dry-run --no-content --binary /bin/true --version v0.1.1)
+  [[ $(FORGE_PUBLIC_READER_VERIFIED=false "${plan[@]}") == *"mode 600"* ]]
+  [[ $(FORGE_PUBLIC_READER_VERIFIED=true "${plan[@]}") == *"mode 644"* ]]
+  if FORGE_PUBLIC_READER_VERIFIED=true FORGE_HUB_URI='' "${plan[@]}" >/dev/null 2>&1; then
+    echo "Unexpected public fallback in $format" >&2
+    exit 1
+  fi
+done
