@@ -190,6 +190,12 @@ else
   echo "skip  YAML and structure checks (PyYAML not installed)"
 fi
 
+if bash "$root/scripts/tests/test-package-hub.sh"; then
+  ok "Desktop deployment reader and mode isolation"
+else
+  bad "Desktop deployment reader and mode isolation"
+fi
+
 if bash "$root/scripts/tests/test-linux-versions.sh"; then
   ok "Linux preview and stable versions"
 else

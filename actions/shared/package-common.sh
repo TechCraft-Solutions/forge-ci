@@ -16,8 +16,8 @@
 #   --content DIR    schemas_db root holding <slug>/ (default: schemas_db)
 #   --no-content     production package: stage NO schema content; the program
 #                    pulls its tree from the Forge hub on first run
-#   --hub-config FILE  deployment hub from a KEY=VALUE file (FORGE_HUB_URI,
-#                    FORGE_HUB_DATABASE); staged as hub.env beside the content
+#   --hub-config FILE  deployment hub from a KEY=VALUE file (dev FORGE_HUB_URI,
+#                    prod FORGE_PUBLIC_HUB_URI, optional FORGE_HUB_DATABASE)
 #   --out DIR        artifact directory               (default: dist)
 #   --version V      version string embedded in the package
 #                    (default: <crate version>-<git sha>)
@@ -47,8 +47,8 @@ Usage: package-<platform>.sh [options]
   --binary PATH    compiled $app_name binary
   --content DIR    schemas_db root holding $APP_SLUG/
   --no-content     stage no schema content (the program pulls it from the hub)
-  --hub-config FILE  deployment hub from a KEY=VALUE file (FORGE_HUB_URI,
-                   FORGE_HUB_DATABASE); staged as hub.env beside the content
+  --hub-config FILE  deployment hub from a KEY=VALUE file (dev FORGE_HUB_URI,
+                   prod FORGE_PUBLIC_HUB_URI, optional FORGE_HUB_DATABASE)
   --out DIR        artifact directory (default dist)
   --version V      version string (default <crate version>-<git sha>)
   --dry-run        print the plan; write nothing
@@ -112,66 +112,96 @@ parse_package_args() {
   resolve_hub
 }
 
-# The deployment hub this package carries: the environment first, then the
-# mode's `.env.<mode>`, then --hub-config, then the build mode's default.
-# Empty means the package carries none and the first-run page asks for the
-# address. A value is never printed.
+package_config_error() {
+  printf 'package: %s\n' "$1" >&2
+  exit 2
+}
+
+# Resolve each field from the environment, --hub-config, then the explicit
+# FORGE_ENV_FILE or the app checkout's mode file. Never probe the caller's PWD.
 resolve_hub() {
+  local mode=${FORGE_BUILD_MODE:-dev} verified=${FORGE_PUBLIC_READER_VERIFIED:-false}
+  local mode_file=${FORGE_ENV_FILE:-$repo_root/.env.$mode}
+  local public=${FORGE_PUBLIC_HUB_URI:-}
   hub_uri=${FORGE_HUB_URI:-}
   hub_database=${FORGE_HUB_DATABASE:-}
-  local mode=${FORGE_BUILD_MODE:-dev}
   case $mode in
     dev | prod) ;;
-    *)
-      printf 'package: FORGE_BUILD_MODE must be dev or prod (got an unknown value)\n' >&2
-      exit 2
-      ;;
+    *) package_config_error 'FORGE_BUILD_MODE must be dev or prod' ;;
   esac
-  local mode_file=$repo_root/.env.$mode
-  [[ -f $mode_file ]] || mode_file=$PWD/.env.$mode
-  if [[ -f $mode_file ]]; then
-    read_hub_file "$mode_file"
+  if [[ -n $public && -n $hub_uri && $public != "$hub_uri" ]]; then
+    package_config_error 'Conflicting public and generic hub settings'
   fi
-  if [[ -n $hub_config_file ]]; then
-    [[ -f $hub_config_file ]] || {
-      printf 'package: --hub-config %s is not a file\n' "$hub_config_file" >&2
-      exit 2
-    }
-    read_hub_file "$hub_config_file"
+  if [[ $verified == true ]]; then
+    # The release permission job maps the exact verified URI to FORGE_HUB_URI.
+    # An app-controlled file must not supply even the database for this path.
+    if [[ -z $hub_uri || -n $hub_config_file || -n ${FORGE_ENV_FILE:-} ]]; then
+      package_config_error 'Verified public reader must come directly from the environment'
+    fi
+  else
+    if [[ $mode == prod ]]; then
+      if [[ -n $hub_uri && -z $public ]]; then
+        package_config_error 'Production requires FORGE_PUBLIC_HUB_URI, not a generic hub'
+      fi
+      hub_uri=$public
+    elif [[ -n $public ]]; then
+      package_config_error 'FORGE_PUBLIC_HUB_URI requires production mode'
+    fi
+    if [[ -n $hub_config_file ]]; then
+      read_hub_file "$hub_config_file" "$mode"
+    fi
+    if [[ -n ${FORGE_ENV_FILE:-} || -f $mode_file ]]; then
+      read_hub_file "$mode_file" "$mode"
+    fi
   fi
-  # What an unset hub means: dev (default) points at the local authoring
-  # server, prod refuses to build a package that would ask at first run.
+  if [[ $hub_database == *$'\n'* || $hub_database == *$'\r'* ]]; then
+    package_config_error 'Invalid FORGE_HUB_DATABASE'
+  fi
+  # A bundled offline app may omit a deployment entirely.
   if [[ -z $hub_uri ]] && { ((no_content)) || [[ -n $hub_database ]]; }; then
     if [[ $mode == prod ]]; then
-      printf 'package: FORGE_BUILD_MODE=prod needs FORGE_HUB_URI: a package must carry the hub it was built for\n' >&2
-      exit 2
+      package_config_error 'FORGE_BUILD_MODE=prod needs FORGE_PUBLIC_HUB_URI'
     fi
     hub_uri=mongodb://127.0.0.1:27018/
   fi
 }
 
-# Fill the unset hub variables from one KEY=VALUE file; a key already set
-# stays (the precedence above decides which file is read first).
-read_hub_file() { # <file>
-  local line key value
+# Parse a narrow set of literal assignments. Never source an env file.
+read_hub_file() { # <file> <mode>
+  local line key value uri="" database="" mode=$2
+  [[ -f $1 && -r $1 ]] || package_config_error 'Requested hub configuration file is unavailable'
+  case "$mode:${1##*/}" in
+    dev:.env.prod | prod:.env.dev) package_config_error 'Hub file belongs to the other build mode' ;;
+  esac
   while IFS= read -r line || [[ -n $line ]]; do
     line=${line#"${line%%[![:space:]]*}"}
     [[ -z $line || $line == \#* ]] && continue
     line=${line#export }
     [[ $line == *=* ]] || continue
     key=${line%%=*}
-    key=${key//[[:space:]]/}
+    key=${key%"${key##*[![:space:]]}"}
     value=${line#*=}
     value=${value#"${value%%[![:space:]]*}"}
     value=${value%"${value##*[![:space:]]}"}
     if [[ $value == \"*\" || $value == \'*\' ]]; then
       value=${value:1:${#value}-2}
     fi
-    case $key in
-      FORGE_HUB_URI) [[ -n $hub_uri ]] || hub_uri=$value ;;
-      FORGE_HUB_DATABASE) [[ -n $hub_database ]] || hub_database=$value ;;
+    [[ -n $value ]] || continue
+    case "$mode:$key" in
+      dev:FORGE_HUB_URI | prod:FORGE_PUBLIC_HUB_URI)
+        [[ -z $uri || $uri == "$value" ]] || package_config_error 'Conflicting hub URIs in file'
+        uri=$value ;;
+      prod:FORGE_HUB_URI | dev:FORGE_PUBLIC_HUB_URI)
+        package_config_error 'Wrong hub credential for selected build mode' ;;
+      *:FORGE_HUB_DATABASE)
+        [[ -z $database || $database == "$value" ]] || package_config_error 'Conflicting hub databases in file'
+        database=$value ;;
+      *:FORGE_BUILD_MODE)
+        [[ $value == "$mode" ]] || package_config_error 'Conflicting FORGE_BUILD_MODE in file' ;;
     esac
   done <"$1"
+  [[ -n $hub_uri ]] || hub_uri=$uri
+  [[ -n $hub_database ]] || hub_database=$database
 }
 
 # The inputs every platform needs. A dry run validates them too, so a broken
@@ -251,23 +281,13 @@ mask_hub_uri() { # <uri>
   if [[ $uri == *://* ]]; then
     scheme=${uri%%://*}://
     rest=${uri#*://}
-    [[ $rest == *@* ]] && rest="***@${rest#*@}"
   else
     rest=$uri
   fi
   if [[ $rest == *\?* ]]; then
-    local head=${rest%%\?*} query=${rest#*\?} pair key masked=""
-    local pairs=()
-    IFS='&' read -ra pairs <<<"$query"
-    for pair in "${pairs[@]}"; do
-      key=${pair%%=*}
-      case ${key,,} in
-        *password* | *secret* | *token*) pair="$key=***" ;;
-      esac
-      masked+="${masked:+&}$pair"
-    done
-    rest="$head?$masked"
+    rest="${rest%%\?*}?***"
   fi
+  [[ $rest == *@* ]] && rest="***@${rest##*@}"
   printf '%s%s' "$scheme" "$rest"
 }
 

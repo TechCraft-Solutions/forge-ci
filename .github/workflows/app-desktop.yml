@@ -309,6 +309,7 @@ jobs:
         if: runner.os == 'Windows'
         uses: $/actions/package-windows
         env:
+          FORGE_PUBLIC_READER_VERIFIED: ${{ inputs.verified_public_reader }}
           FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
           FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
           FORGE_BUILD_MODE: prod
@@ -327,6 +328,7 @@ jobs:
         if: runner.os == 'macOS'
         uses: $/actions/package-macos
         env:
+          FORGE_PUBLIC_READER_VERIFIED: ${{ inputs.verified_public_reader }}
           FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
           FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
           FORGE_BUILD_MODE: prod
