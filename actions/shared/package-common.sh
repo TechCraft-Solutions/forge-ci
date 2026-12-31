@@ -125,6 +125,7 @@ resolve_hub() {
   local public=${FORGE_PUBLIC_HUB_URI:-}
   hub_uri=${FORGE_HUB_URI:-}
   hub_database=${FORGE_HUB_DATABASE:-}
+  api_url=${FORGE_API_URL:-}
   case $mode in
     dev | prod) ;;
     *) package_config_error 'FORGE_BUILD_MODE must be dev or prod' ;;
@@ -157,6 +158,15 @@ resolve_hub() {
   if [[ $hub_database == *$'\n'* || $hub_database == *$'\r'* ]]; then
     package_config_error 'Invalid FORGE_HUB_DATABASE'
   fi
+  if [[ -n $api_url ]]; then
+    if [[ $api_url == *[[:space:]]* || $api_url == *$'\r'* ]]; then
+      package_config_error 'Invalid FORGE_API_URL'
+    fi
+    case "$mode:$api_url" in
+      *:https://* | dev:http://127.0.0.1* | dev:http://localhost*) ;;
+      *) package_config_error 'FORGE_API_URL must use https:// (or loopback http:// in dev)' ;;
+    esac
+  fi
   # A bundled offline app may omit a deployment entirely.
   if [[ -z $hub_uri ]] && { ((no_content)) || [[ -n $hub_database ]]; }; then
     if [[ $mode == prod ]]; then
@@ -168,7 +178,7 @@ resolve_hub() {
 
 # Parse a narrow set of literal assignments. Never source an env file.
 read_hub_file() { # <file> <mode>
-  local line key value uri="" database="" mode=$2
+  local line key value uri="" database="" file_api_url="" mode=$2
   [[ -f $1 && -r $1 ]] || package_config_error 'Requested hub configuration file is unavailable'
   case "$mode:${1##*/}" in
     dev:.env.prod | prod:.env.dev) package_config_error 'Hub file belongs to the other build mode' ;;
@@ -196,12 +206,16 @@ read_hub_file() { # <file> <mode>
       *:FORGE_HUB_DATABASE)
         [[ -z $database || $database == "$value" ]] || package_config_error 'Conflicting hub databases in file'
         database=$value ;;
+      *:FORGE_API_URL)
+        [[ -z $file_api_url || $file_api_url == "$value" ]] || package_config_error 'Conflicting FORGE_API_URL values in file'
+        file_api_url=$value ;;
       *:FORGE_BUILD_MODE)
         [[ $value == "$mode" ]] || package_config_error 'Conflicting FORGE_BUILD_MODE in file' ;;
     esac
   done <"$1"
   [[ -n $hub_uri ]] || hub_uri=$uri
   [[ -n $hub_database ]] || hub_database=$database
+  [[ -n $api_url ]] || api_url=$file_api_url
 }
 
 # The inputs every platform needs. A dry run validates them too, so a broken
@@ -296,17 +310,19 @@ mask_hub_uri() { # <uri>
 # seeds the file into the app-data directory; nothing here goes into
 # schemas_db or shared content.
 stage_hub_config() { # <share-dir>
-  [[ -n $hub_uri || -n $hub_database ]] || return 0
-  case $hub_uri in
-    mongodb://* | mongodb+srv://*) ;;
-    *)
-      printf 'package: FORGE_HUB_URI is not a MongoDB URI (mongodb:// or mongodb+srv://)\n' >&2
+  [[ -n $hub_uri || -n $hub_database || -n $api_url ]] || return 0
+  if [[ -n $hub_uri ]]; then
+    case $hub_uri in
+      mongodb://* | mongodb+srv://*) ;;
+      *)
+        printf 'package: FORGE_HUB_URI is not a MongoDB URI (mongodb:// or mongodb+srv://)\n' >&2
+        exit 2
+        ;;
+    esac
+    if [[ $hub_uri == *[[:space:]]* ]]; then
+      printf 'package: FORGE_HUB_URI contains whitespace\n' >&2
       exit 2
-      ;;
-  esac
-  if [[ $hub_uri == *[[:space:]]* ]]; then
-    printf 'package: FORGE_HUB_URI contains whitespace\n' >&2
-    exit 2
+    fi
   fi
   local target=$1/hub.env mode=600
   if [[ ${FORGE_PUBLIC_READER_VERIFIED:-false} == true ]]; then
@@ -334,6 +350,9 @@ stage_hub_config() { # <share-dir>
       fi
       if [[ -n $hub_database ]]; then
         printf 'FORGE_HUB_DATABASE=%s\n' "$hub_database"
+      fi
+      if [[ -n $api_url ]]; then
+        printf 'FORGE_API_URL=%s\n' "$api_url"
       fi
     } >"$target"
   )

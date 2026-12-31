@@ -85,6 +85,9 @@ on:
       FORGE_HUB_DATABASE:
         description: Database name inside the hub (default Schemas)
         required: false
+      FORGE_API_URL:
+        description: Optional HTTPS auth/data API base URL written to hub.env
+        required: false
       ANDROID_KEY_BASE64:
         description: Base64 of the release .jks keystore
         required: false
@@ -188,6 +191,7 @@ jobs:
           FORGE_PUBLIC_READER_VERIFIED: ${{ inputs.verified_public_reader }}
           FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
           FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}
+          FORGE_API_URL: ${{ secrets.FORGE_API_URL }}
           FORGE_BUILD_MODE: prod
         with:
           app-dir: ${{ inputs.app_dir }}
