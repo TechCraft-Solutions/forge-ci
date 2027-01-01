@@ -80,7 +80,7 @@ fi
 # build-app's own help is probed: a stale pin degrades to the default dx icon
 # with a warning instead of failing the whole APK build.
 if [[ -d $app_dir/packaging/android/res ]]; then
-  if bash "$workspace/forge/platforms/mobile/scripts/build-app.sh" --help 2>&1 | grep -q -- '--icon-dir'; then
+  if bash "$workspace/forge/platforms/mobile/scripts/build-app.sh" --help 2>&1 | grep -- '--icon-dir' >/dev/null; then
     build_args+=(--icon-dir "$app_dir/packaging/android/res")
   else
     echo "::warning::the pinned forge build-app.sh does not support --icon-dir; the APK keeps the default dx icon (bump FORGE_REF to package the app icon)"

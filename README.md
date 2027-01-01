@@ -6,6 +6,16 @@ instead of its own copy of the desktop/Android/publish workflows.
 
 Published at `TechCraft-Solutions/forge-ci`. Apps consume it by tag.
 
+## Desktop updates
+
+The desktop build supplies the repository, bundle and package version to Forge. A versioned TechCraft-Solutions build can check for stable releases from About. Generic runners and unversioned builds have no update identity.
+
+For x86-64 Linux AppImages configure the caller's `FORGE_UPDATE_PUBLIC_KEY` variable with the base64 encoding of the 32-byte Ed25519 public key. Pass the matching PEM through the protected `FORGE_UPDATE_SIGNING_KEY` secret to the publish job only. Keep signing material outside the workspace, packages and build jobs. Without a public key, the app uses the official release page. With one configured, a missing or mismatched signer fails publication.
+
+The stable job signs `forge-linux.json` as `forge-linux.sig` for the single version-matched image. Verify with `bash scripts/check.sh` using Python 3.11+, PyYAML and OpenSSL 3. Before rollout, test a signed upgrade on a disposable host and verify startup, data compatibility and rollback. Older packages need a manual upgrade to a build with the trusted key. Pin compatible Forge, nosql_orm and workflow revisions together.
+
+Only a user-owned portable image in a private writable directory can be replaced. A previous image remains alongside it as `<stem>.<old-version>.previous.AppImage`. Early launch failure restores it automatically. For a later failure, close both versions and relaunch the preserved image. Application data is outside the binary rollback.
+
 ## Requirements
 
 - github.com (not GitHub Enterprise Server): the workflows compose actions

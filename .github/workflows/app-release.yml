@@ -96,6 +96,9 @@ on:
         type: string
         default: ""
     secrets:
+      FORGE_UPDATE_SIGNING_KEY:
+        description: Optional Ed25519 PEM for the stable Linux AppImage manifest
+        required: false
       FORGE_CHECKOUT_TOKEN:
         description: Token for private engine repositories
         required: false
@@ -257,6 +260,45 @@ jobs:
       - name: Report an empty release
         if: steps.download.outcome != 'success'
         run: echo "::warning::No build artifacts were produced by this run; nothing to publish."
+
+      - name: Sign the portable Linux update
+        if: >-
+          steps.download.outcome == 'success' && github.repository_owner == 'TechCraft-Solutions' &&
+          inputs.channel == 'stable' && contains(inputs.platforms, 'linux') && vars.FORGE_UPDATE_PUBLIC_KEY != ''
+        env:
+          SIGNING_KEY: ${{ secrets.FORGE_UPDATE_SIGNING_KEY }}
+          PUBLIC_KEY: ${{ vars.FORGE_UPDATE_PUBLIC_KEY }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        shell: python
+        run: |
+          import base64, hashlib, json, os, pathlib, re, subprocess, tempfile
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["TAG"].removeprefix("refs/tags/")
+          if not re.fullmatch(r"TechCraft-Solutions/[A-Za-z0-9_.-]+", repo) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+              raise SystemExit("Expected an organization stable release")
+          root = pathlib.Path("release")
+          image, = root.glob("*-x86_64.AppImage")
+          if image.is_symlink() or not image.name.endswith(f"-{tag[1:]}-x86_64.AppImage") or not re.fullmatch(r"[A-Za-z0-9_.-]+-x86_64\.AppImage", image.name):
+              raise SystemExit("Unexpected portable package")
+          with image.open("rb") as stream:
+              if stream.read(11) != b"\x7fELF\x02\x01\x01\x00AI\x02" or image.stat().st_size > 1024**3:
+                  raise SystemExit("Invalid AppImage")
+              stream.seek(0)
+              digest = hashlib.file_digest(stream, "sha256").digest()
+          manifest = dict(repository=repo, version=tag[1:], platform="linux-x86_64",
+                          asset=image.name, bytes=image.stat().st_size, sha256=base64.b64encode(digest).decode())
+          pem = os.environ.pop("SIGNING_KEY").encode()
+          with tempfile.TemporaryDirectory() as tmp:
+              key = pathlib.Path(tmp) / "key"
+              key.write_bytes(pem)
+              pub = subprocess.check_output(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"])
+              if pub != bytes.fromhex("302a300506032b6570032100") + base64.b64decode(os.environ["PUBLIC_KEY"], validate=True):
+                  raise SystemExit("Update key mismatch")
+              path = root / "forge-linux.json"
+              with path.open("x") as output:
+                  json.dump(manifest, output)
+              with (root / "forge-linux.sig").open("xb") as output:
+                  subprocess.run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", path], stdout=output, check=True)
 
       - name: Publish
         if: steps.download.outcome == 'success'

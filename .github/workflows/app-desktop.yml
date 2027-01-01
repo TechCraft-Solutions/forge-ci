@@ -162,6 +162,11 @@ jobs:
   build:
     name: ${{ matrix.name }}
     needs: plan
+    env:
+      FORGE_RELEASE_BUNDLE: ${{ inputs.bundle_id }}
+      FORGE_RELEASE_REPOSITORY: ${{ github.repository }}
+      FORGE_RELEASE_VERSION: ${{ inputs.version }}
+      FORGE_UPDATE_PUBLIC_KEY: ${{ vars.FORGE_UPDATE_PUBLIC_KEY }}
     timeout-minutes: 120
     strategy:
       fail-fast: false

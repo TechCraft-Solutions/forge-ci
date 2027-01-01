@@ -202,6 +202,12 @@ else
   bad "Linux preview and stable versions"
 fi
 
+if python3 -B "$root/scripts/tests/test-update-signing.py"; then
+  ok "Signed Linux update and rejected metadata"
+else
+  bad "Signed Linux update and rejected metadata"
+fi
+
 if ((fail)); then
   echo "check: FAILED" >&2
   exit 1
