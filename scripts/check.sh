@@ -208,6 +208,14 @@ else
   bad "Signed Linux update and rejected metadata"
 fi
 
+if python3 -c 'import yaml' 2>/dev/null; then
+  if python3 -B "$root/scripts/tests/test-release-cache.py"; then
+    ok "Release cache isolation and pinned dx reuse"
+  else
+    bad "Release cache isolation and pinned dx reuse"
+  fi
+fi
+
 if ((fail)); then
   echo "check: FAILED" >&2
   exit 1

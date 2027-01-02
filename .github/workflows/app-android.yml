@@ -174,20 +174,29 @@ jobs:
         with:
           targets: ${{ env.ANDROID_TARGET }},x86_64-linux-android
 
-      - name: Cache cargo
-        # One cache per app + platform: the registry and the job's target dir
-        # (rust-cache's defaults) keyed on the toolchain (rust-cache prefix),
-        # the Cargo.lock hashes and the Android target.
+      # build-app stages a temporary crate and dx packages next to Cargo
+      # outputs. Cache only the ABI subtree, never dx/, signing or hub files.
+      - name: Cache Android Rust dependencies
+        id: android-cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: ${{ inputs.app_dir }}
-          shared-key: ${{ inputs.app_slug }}-android
-          key: ${{ hashFiles('**/Cargo.lock') }}-${{ env.ANDROID_TARGET }}
-          cache-on-failure: true
+          workspaces: forge/platforms/mobile -> ../../../.forge-target/${{ env.ANDROID_TARGET }}
+          shared-key: ${{ inputs.app_slug }}-android-${{ env.ANDROID_TARGET }}-${{ env.ANDROID_NDK_VERSION }}
+          key: dx-${{ env.DIOXUS_CLI_VERSION }}
+          cache-bin: false
+          cache-workspace-crates: false
+          cache-on-failure: false
+
+      - name: Cache the pinned Dioxus CLI
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/dx
+          key: dx-${{ runner.os }}-${{ runner.arch }}-${{ env.DIOXUS_CLI_VERSION }}
 
       - name: Package the APK
         uses: $/actions/package-android
         env:
+          FORGE_CARGO_TARGET_DIR: ${{ github.workspace }}/.forge-target
           FORGE_PUBLIC_READER_VERIFIED: ${{ inputs.verified_public_reader }}
           FORGE_HUB_URI: ${{ secrets.FORGE_HUB_URI }}
           FORGE_HUB_DATABASE: ${{ secrets.FORGE_HUB_DATABASE }}

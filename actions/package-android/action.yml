@@ -62,11 +62,10 @@ runs:
         DIOXUS_CLI_VERSION: ${{ inputs.dioxus-cli-version }}
       run: |
         set -euo pipefail
-        if command -v dx >/dev/null 2>&1; then
-          dx --version
-        else
-          cargo install dioxus-cli --version "$DIOXUS_CLI_VERSION" --locked
+        if [[ $(dx --version 2>/dev/null | awk '{print $2}') != "$DIOXUS_CLI_VERSION" ]]; then
+          cargo install dioxus-cli --version "=$DIOXUS_CLI_VERSION" --locked --force
         fi
+        dx --version
 
     - name: Build the release APK
       shell: bash

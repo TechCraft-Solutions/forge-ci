@@ -155,6 +155,13 @@ jobs:
           repository: rusnakdima/nosql_orm
           ref: 5c4ec7ae46aadcaf251dd64907a38cf35917b8b8
           persist-credentials: false
+      - name: Cache reader check dependencies
+        if: inputs.content_mode == 'hub'
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: forge-reader-check
+          cache-bin: false
+          cache-workspace-crates: false
       - name: Build permission check
         if: inputs.content_mode == 'hub'
         run: cargo build --features mongo --bin forge-check-client

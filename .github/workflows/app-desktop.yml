@@ -234,7 +234,9 @@ jobs:
           workspaces: ${{ inputs.app_dir }}
           shared-key: ${{ inputs.app_slug }}-${{ matrix.name }}
           key: ${{ hashFiles('**/Cargo.lock') }}
-          cache-on-failure: true
+          cache-bin: false
+          cache-workspace-crates: false
+          cache-on-failure: false
 
       - name: Build (Linux and Windows)
         if: runner.os != 'macOS'
